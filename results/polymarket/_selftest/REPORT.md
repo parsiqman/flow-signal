@@ -1,4 +1,4 @@
-# Polymarket wallet scan — 2026-12-06 15:14 UTC
+# Polymarket wallet scan — 2026-12-13 20:53 UTC
 
 ## MAYBE. 6 wallet(s) clear the luck bar AND past performance predicts future performance. Check bias attribution before building anything.
 

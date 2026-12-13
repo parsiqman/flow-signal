@@ -1,4 +1,4 @@
-# Polymarket scan FAILED — 2026-12-06 15:28 UTC
+# Polymarket scan FAILED — 2026-12-13 21:08 UTC
 
 ```
 Traceback (most recent call last):
