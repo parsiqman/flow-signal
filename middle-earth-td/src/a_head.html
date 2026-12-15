@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Defenders of Middle-earth</title>
+<meta name="claude:search" content="A browser tower defense game set in Tolkien's Middle-earth. Build elven archers, Gondor barracks, dwarven catapults, wizard towers, Ent groves, Rohirrim stables and hobbit farms, upgrade them down branching paths, and call eagles to stop waves of goblins, orcs, wargs, trolls, Nazgûl and a Balrog. Hand-drawn canvas graphics across four maps with a star-based upgrade council, in the style of classic Flash defense games.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Alegreya+Sans:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#14160f;--stone:#23261d;--stone2:#2e3226;--line:#4a5040;--ink:#f1ecdd;--dim:#b4b19c;--gold:#f2c84b;--red:#e0553f;--leaf:#a9d46f;--sky:#8cc4ee}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:#0e100b;color:var(--ink);font:16px/1.45 'Alegreya Sans',system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+h1,h2,h3,.cz{font-family:Cinzel,Georgia,serif;font-weight:800;margin:0;line-height:1.05}
+#app{height:100%;display:flex;flex-direction:column;background:linear-gradient(#1b1e15,#0e100b)}
+#hud{flex:none;display:flex;align-items:center;gap:clamp(8px,1.6vw,20px);padding:6px max(12px,2vw);background:linear-gradient(#2c3024,#1d2018);border-bottom:2px solid #11130d;box-shadow:inset 0 -1px 0 #454b39;flex-wrap:wrap}
+#hud h1{font-size:clamp(15px,1.7vw,21px);color:#e9e1c6;letter-spacing:.02em;margin-right:auto;white-space:nowrap}
+.stat{display:flex;align-items:center;gap:6px;font-weight:800;font-size:18px;white-space:nowrap}
+.stat svg{width:22px;height:22px;flex:none}
+#gold{color:var(--gold)}#lives{color:#ff8f7a}#wave{color:#dfe6cf}
+.hbtn{min-width:40px;height:36px;padding:0 10px;border-radius:8px;background:#3a3f30;box-shadow:inset 0 1px 0 #596048,0 2px 0 #0d0f09;font-weight:800;font-size:15px}
+.hbtn.on{background:#6b5a24;box-shadow:inset 0 1px 0 #a08a3e,0 2px 0 #0d0f09;color:#fff3c4}
+.hbtn:hover{filter:brightness(1.15)}
+#stage{flex:1;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;padding:6px}
+#wrap{position:relative;border-radius:10px;overflow:hidden;box-shadow:0 0 0 2px #0b0c08,0 0 0 5px #3d4233,0 0 0 7px #11130d,0 14px 40px #000c}
+#cv{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
+#dock{flex:none;display:flex;gap:10px;align-items:stretch;padding:8px max(12px,2vw) max(8px,env(safe-area-inset-bottom,0px));background:linear-gradient(#262a1f,#171a12);border-top:2px solid #0b0c08;box-shadow:inset 0 1px 0 #454b39;min-height:118px}
+#build,#info{flex:1;display:flex;gap:8px;overflow-x:auto;scrollbar-width:thin;padding-bottom:2px}
+#info{display:none;align-items:stretch}
+.card{flex:none;width:96px;display:flex;flex-direction:column;align-items:center;padding:4px 4px 6px;border-radius:10px;background:linear-gradient(#3b4131,#2a2e22);box-shadow:inset 0 1px 0 #5d6550,0 3px 0 #0c0d09;position:relative;transition:transform .08s}
+.card:hover{transform:translateY(-2px)}
+.card canvas{width:72px;height:62px}
+.card b{font-size:13px;line-height:1.1;text-align:center;font-weight:700;color:#efe8d3}
+.card i{font-style:normal;font-weight:800;color:var(--gold);font-size:14px;display:flex;align-items:center;gap:3px}
+.card kbd{position:absolute;left:6px;top:4px;font:700 11px 'Alegreya Sans';color:#cfc8ad;opacity:.7}
+.card.sel{background:linear-gradient(#6c6230,#3e3a1e);box-shadow:inset 0 1px 0 #b49d4b,0 3px 0 #0c0d09}
+.card.poor{filter:grayscale(.9) brightness(.6)}
+#side{flex:none;display:flex;gap:8px;align-items:stretch}
+.spell{width:72px;border-radius:50%/40%;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;border-radius:12px;background:linear-gradient(#34425a,#222a38);box-shadow:inset 0 1px 0 #5a6e8e,0 3px 0 #0c0d09;font-size:12px;font-weight:700;text-align:center;line-height:1.05;padding:4px;overflow:hidden}
+.spell canvas{width:44px;height:44px}
+.spell .cd{position:absolute;left:0;right:0;bottom:0;height:calc(var(--p,0)*100%);background:#000b;pointer-events:none;border-top:2px solid #8fb6e8}
+.spell .cd[style*='--p: 0;']{border:0}
+.spell .cs{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:800 22px Cinzel,serif;color:#fff;text-shadow:0 2px 3px #000;pointer-events:none}
+.spell.sel{background:linear-gradient(#5c7cae,#2f4466)}
+#next{width:104px;border-radius:12px;background:linear-gradient(#8a3626,#5a1f15);box-shadow:inset 0 1px 0 #c0644e,0 3px 0 #0c0d09;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-family:Cinzel,serif;font-weight:800;font-size:15px;line-height:1.05;text-align:center;padding:4px}
+#next small{font:700 12px 'Alegreya Sans';color:#ffd7c8}
+#next .pv{display:flex;gap:2px;flex-wrap:wrap;justify-content:center}
+#next .pv canvas{width:26px;height:26px}
+#next:disabled{filter:grayscale(.8) brightness(.6);cursor:default}
+.ipanel{flex:none;display:flex;flex-direction:column;gap:4px;padding:6px 10px;border-radius:10px;background:linear-gradient(#3b4131,#2a2e22);box-shadow:inset 0 1px 0 #5d6550,0 3px 0 #0c0d09}
+.ipanel h3{font-size:16px;color:#f4ecd0}
+.ipanel p{margin:0;font-size:13.5px;color:var(--dim);max-width:30ch}
+.pips{display:flex;gap:3px}.pips span{width:14px;height:6px;border-radius:3px;background:#1a1c14;box-shadow:inset 0 0 0 1px #5d6550}.pips span.on{background:var(--gold)}
+.sts{display:grid;grid-template-columns:auto auto;gap:0 10px;font-size:13.5px}.sts span{color:var(--dim)}.sts b{color:#fff;text-align:right}.sts b em{color:var(--leaf);font-style:normal}
+.act{display:flex;flex-direction:column;gap:6px;min-width:130px;justify-content:center}
+.btn{min-height:40px;padding:6px 12px;border-radius:9px;font-weight:800;background:linear-gradient(#4f6a32,#33481f);box-shadow:inset 0 1px 0 #7d9c58,0 3px 0 #0c0d09;display:flex;align-items:center;justify-content:center;gap:6px;text-align:center;line-height:1.1}
+.btn.red{background:linear-gradient(#7a3022,#4f1d14);box-shadow:inset 0 1px 0 #ad5a46,0 3px 0 #0c0d09}
+.btn.dark{background:linear-gradient(#3f4434,#2a2e22);box-shadow:inset 0 1px 0 #626a52,0 3px 0 #0c0d09}
+.btn.gold{background:linear-gradient(#a9852c,#6d5416);box-shadow:inset 0 1px 0 #e0c060,0 3px 0 #0c0d09;color:#fff8de}
+.btn:disabled{filter:grayscale(1) brightness(.55);cursor:default}
+.btn:not(:disabled):hover{filter:brightness(1.15)}
+.brs{display:flex;gap:8px}
+.br{width:170px;flex:none;text-align:left;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:6px 10px;border-radius:10px;background:linear-gradient(#5b4c1f,#3a3114);box-shadow:inset 0 1px 0 #a68f45,0 3px 0 #0c0d09}
+.br b{font-family:Cinzel,serif;font-size:14px;color:#ffeeb0}.br span{font-size:12.5px;color:#e6dcb9;line-height:1.2}.br i{font-style:normal;font-weight:800;color:var(--gold)}
+.br:disabled{filter:grayscale(.9) brightness(.55);cursor:default}
+.tg{display:flex;gap:3px;flex-wrap:wrap}.tg button{padding:3px 7px;border-radius:6px;background:#1c1f16;font-size:12.5px;font-weight:700;color:var(--dim)}.tg button.on{background:#566039;color:#fff}
+.ov{position:fixed;inset:0;z-index:20;display:none;overflow:auto;background:radial-gradient(ellipse at 50% 35%,#0c0e09aa,#060705ee);padding:max(16px,3vh) max(16px,3vw)}
+.ov.show{display:block}
+.box{max-width:1100px;margin:0 auto;padding:clamp(16px,3vw,32px);border-radius:16px;background:linear-gradient(#2a2e22f2,#1a1d15f5);box-shadow:0 0 0 2px #0b0c08,0 0 0 4px #4a5040,0 20px 60px #000}
+.box h2{font-size:clamp(28px,4.4vw,50px);color:#f3ead0;text-shadow:0 3px 0 #000}
+.lede{color:var(--dim);max-width:62ch;margin:.5em 0 1.2em}
+.maps{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:14px}
+.mcard{display:flex;flex-direction:column;text-align:left;border-radius:12px;overflow:hidden;background:#1a1c14;box-shadow:0 0 0 2px #0b0c08,0 0 0 3px #545b48;position:relative}
+.mcard canvas{width:100%;aspect-ratio:16/9;display:block}
+.mcard div{padding:8px 12px 12px}
+.mcard h3{font-size:17px;color:#f4ecd0}
+.mcard p{margin:2px 0 0;font-size:13.5px;color:var(--dim)}
+.mcard .st{position:absolute;top:8px;right:10px;display:flex;gap:2px;filter:drop-shadow(0 2px 2px #000)}
+.mcard.lock{filter:grayscale(1) brightness(.45);cursor:not-allowed}
+.mcard.lock::after{content:'Sealed';position:absolute;top:30%;left:0;right:0;text-align:center;font:800 22px Cinzel,serif;color:#ddd}
+.mcard:not(.lock):hover{box-shadow:0 0 0 2px #0b0c08,0 0 0 3px var(--gold)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:16px}
+.seg{display:flex;border-radius:9px;overflow:hidden;box-shadow:0 0 0 2px #0b0c08}
+.seg button{padding:9px 14px;background:#2f3327;font-weight:800;min-height:40px}.seg button.on{background:#6b5a24;color:#fff3c4}
+.ups{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:12px}
+.up{padding:12px;border-radius:12px;background:#1d2017;box-shadow:0 0 0 2px #0b0c08,0 0 0 3px #454b39;display:flex;flex-direction:column;gap:6px}
+.up h3{font-size:16px;color:#f4ecd0}.up p{margin:0;font-size:14px;color:var(--dim);flex:1}
+.up .pips span{width:auto;flex:1;height:8px}
+.big{font:800 clamp(24px,3vw,34px) Cinzel,serif;color:var(--gold)}
+.endst{display:flex;gap:24px;flex-wrap:wrap;margin:14px 0;font-size:17px}.endst b{display:block;font-size:26px;font-family:Cinzel,serif}
+#toast{position:absolute;left:10px;top:10px;z-index:5;pointer-events:none;display:flex;flex-direction:column;gap:6px;align-items:flex-start;width:min(70%,440px)}
+.tst{background:linear-gradient(#2e3226f0,#1d2018f0);box-shadow:0 0 0 1px #0b0c08,0 0 0 2px #6b5a24,0 6px 20px #000a;border-radius:10px;padding:8px 14px;display:flex;gap:10px;align-items:center;animation:tin .3s ease-out}
+.tst canvas{width:48px;height:48px;flex:none}
+.tst b{font-family:Cinzel,serif;color:#ffe9a8;display:block;font-size:15px}.tst span{font-size:13.5px;color:#e2dcc6}
+@keyframes tin{from{opacity:0;transform:translateY(-8px)}}
+.help{columns:2 300px;gap:28px;color:#e2dcc6}.help p{margin:0 0 .7em;break-inside:avoid}.help b{color:#ffe9a8}
+@media (max-width:760px){#info{flex-wrap:wrap;overflow:visible}.act{flex-direction:row;flex:1 1 100%}.act .btn{flex:1}.brs{flex-wrap:wrap;flex:1 1 100%}.br{width:auto;flex:1 1 150px}.tst span{display:none}.tst canvas{width:32px;height:32px}.tst{padding:5px 10px}#stage{align-items:flex-start}#dock{flex-direction:column;min-height:0}#side{justify-content:space-between}.spell{width:64px}#next{flex:1;flex-direction:row;gap:8px;min-height:48px}#hud h1{display:none}.card{width:84px}.card canvas{width:60px;height:52px}}
+@media (prefers-reduced-motion:reduce){.tst{animation:none}.card{transition:none}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="hud">
+    <h1>Defenders of Middle-earth</h1>
+    <div class="stat" title="Gold"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#d9a92c"/><circle cx="12" cy="12" r="6.5" fill="#f6d466"/><path d="M12 7.5v9M9.5 10h5" stroke="#b5861d" stroke-width="2"/></svg><span id="gold">0</span></div>
+    <div class="stat" title="Lives"><svg viewBox="0 0 24 24"><path d="M12 21s-8-5.2-8-11a4.6 4.6 0 0 1 8-3 4.6 4.6 0 0 1 8 3c0 5.8-8 11-8 11z" fill="#d84a36"/><path d="M8 7.5a2.6 2.6 0 0 0-2 2.4" stroke="#ff9d88" stroke-width="1.6" fill="none"/></svg><span id="lives">20</span></div>
+    <div class="stat" title="Wave"><svg viewBox="0 0 24 24"><path d="M5 3v18" stroke="#c9c2a6" stroke-width="2"/><path d="M6 4h12l-3 4 3 4H6z" fill="#3c3c3c" stroke="#c9c2a6"/><circle cx="11.5" cy="8" r="2" fill="#e04d2b"/></svg><span id="wave">0/0</span></div>
+    <button class="hbtn" id="spd" title="Game speed (F)">1×</button>
+    <button class="hbtn" id="pause" title="Pause (P)">❚❚</button>
+    <button class="hbtn" id="snd" title="Sound">♪</button>
+    <button class="hbtn" id="menu" title="Menu">☰</button>
+  </header>
+  <main id="stage">
+    <div id="wrap"><canvas id="cv"></canvas><div id="toast"></div></div>
+  </main>
+  <footer id="dock">
+    <div id="build"></div>
+    <div id="info"></div>
+    <div id="side">
+      <button class="spell" id="sp-eagles" title="The Eagles are coming (Q)"><canvas width="88" height="88"></canvas>Eagles<div class="cd"></div><span class="cs"></span></button>
+      <button class="spell" id="sp-rangers" title="Dúnedain reinforcements (W)"><canvas width="88" height="88"></canvas>Dúnedain<div class="cd"></div><span class="cs"></span></button>
+      <button class="spell" id="sp-light" title="Light of Eärendil (E)"><canvas width="88" height="88"></canvas>Eärendil<div class="cd"></div><span class="cs"></span></button>
+      <button id="next" title="Send next wave (Space)"><span id="nextt">Sound the horn</span><small id="nexts"></small><span class="pv" id="nextpv"></span></button>
+    </div>
+  </footer>
+</div>
+
+<section class="ov show" id="ovMenu">
+  <div class="box">
+    <h2>Defenders of Middle-earth</h2>
+    <p class="lede">The Shadow stirs in the East. Raise towers of the Free Peoples along the roads, upgrade them into legends, and hold the line against the armies of Mordor. Win stars to spend at the Council of Elrond.</p>
+    <div class="maps" id="maps"></div>
+    <div class="row">
+      <div class="seg" id="diff"><button data-d="0" class="on">Normal</button><button data-d="1">Heroic</button></div>
+      <span style="color:var(--dim);font-size:14px">Heroic: tougher foes, 10 lives, its own stars.</span>
+      <span style="flex:1"></span>
+      <span class="big" id="starsTotal"></span>
+      <button class="btn gold" id="toCouncil">Council of Elrond</button>
+      <button class="btn dark" id="toHelp">How to play</button>
+    </div>
+  </div>
+</section>
+
+<section class="ov" id="ovCouncil">
+  <div class="box">
+    <div class="row" style="margin:0 0 6px"><h2 style="flex:1">Council of Elrond</h2><span class="big" id="starsLeft"></span></div>
+    <p class="lede">Spend stars won in battle on lasting gifts for every defence. Each rank costs one star. You can take your stars back at any time.</p>
+    <div class="ups" id="ups"></div>
+    <div class="row"><button class="btn dark" id="ccBack">Back to the map</button><button class="btn red" id="ccReset">Return all stars</button></div>
+  </div>
+</section>
+
+<section class="ov" id="ovHelp">
+  <div class="box">
+    <h2>How to play</h2>
+    <div class="help" style="margin-top:14px">
+      <p><b>Build.</b> Pick a defence in the bar at the bottom (or press 1–7), then click open ground beside the road. Red means you can't build there.</p>
+      <p><b>Upgrade.</b> Click a defence to see its stats. Three levels, then a choice between two legendary forms. Selling returns most of the gold spent.</p>
+      <p><b>Soldiers and riders.</b> Barracks send Gondor soldiers to block the road; Stables loose Rohirrim who charge back along it, trampling foes. Use “Move rally point” to choose where they stand.</p>
+      <p><b>Armour.</b> Uruk-hai and trolls shrug off arrows and stones: use wizards. Shamans resist magic: use steel. Fliers ignore soldiers, catapults and Ents.</p>
+      <p><b>Waves.</b> Sound the horn to send the next wave early for bonus gold. You can call waves while the last one is still marching.</p>
+      <p><b>Spells.</b> Eagles strike an area; Dúnedain hold the road for a while; the Light of Eärendil stuns everything and sears Nazgûl.</p>
+      <p><b>Hobbit farms</b> pay gold at the start of every wave. Build them early.</p>
+      <p><b>Keys.</b> Space: next wave. F: speed. P: pause. Q/W/E: spells. U: upgrade. S: sell. Esc: cancel.</p>
+    </div>
+    <div class="row"><button class="btn dark" id="hpBack">Back</button></div>
+  </div>
+</section>
+
+<section class="ov" id="ovEnd">
+  <div class="box" style="max-width:640px;text-align:center">
+    <h2 id="endT">Victory</h2>
+    <div id="endStars" style="margin:14px 0;display:flex;justify-content:center;gap:8px"></div>
+    <p class="lede" id="endP" style="margin-inline:auto"></p>
+    <div class="endst" id="endS" style="justify-content:center"></div>
+    <div class="row" style="justify-content:center"><button class="btn gold" id="endNext">Next battle</button><button class="btn" id="endRetry">Fight again</button><button class="btn dark" id="endMenu">World map</button></div>
+  </div>
+</section>
+
+<section class="ov" id="ovPause">
+  <div class="box" style="max-width:420px;text-align:center">
+    <h2>Paused</h2>
+    <div style="display:flex;flex-direction:column;gap:10px;margin-top:18px">
+      <button class="btn" id="psResume">Resume</button>
+      <button class="btn dark" id="psRestart">Restart battle</button>
+      <button class="btn dark" id="psHelp">How to play</button>
+      <button class="btn red" id="psQuit">Retreat to world map</button>
+    </div>
+  </div>
+</section>
