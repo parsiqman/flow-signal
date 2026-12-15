@@ -155,15 +155,43 @@ function genWaves(m) {
   return out;
 }
 
+/* ================= endless mode ================= */
+// every map's foes, unlocked by wave number; a boss every 10th wave, troll squads every 5th from wave 25
+const ENDLESS_ROSTER = [['goblin', 1, 3], ['orc', 1, 3], ['crow', 3, 1.5], ['warg', 4, 2], ['uruk', 6, 2.2], ['shaman', 8, 1.4], ['troll', 10, 1], ['nazgul', 14, .8]];
+const ENDLESS_BOSS = ['mumak', 'balrog', 'witch'];
+function endlessWave(m, n) {
+  const R = seeded(m.seed * 7919 + n * 104729), groups = [];
+  let bud = 10 * Math.pow(1 + (n - 1) * .5, 1.35);
+  const pool = ENDLESS_ROSTER.filter(r => n >= r[1]), parts = n < 8 ? 2 : n < 20 ? 3 : 4;
+  for (let k = 0; k < parts && bud > .6; k++) {
+    let tot = 0; for (const r of pool) tot += r[2] * (1 + r[1] / 10);
+    let x = R() * tot, pick = pool[0];
+    for (const r of pool) { x -= r[2] * (1 + r[1] / 10); if (x <= 0) { pick = r; break; } }
+    const cost = EN[pick[0]].cost, share = k === parts - 1 ? bud : bud * (.35 + R() * .3);
+    const c = Math.max(1, Math.round(share / cost)); groups.push({ ty: pick[0], c }); bud -= c * cost;
+  }
+  if (n % 10 === 0) groups.push({ ty: ENDLESS_BOSS[(n / 10 - 1) % 3], c: 1 + Math.floor((n - 10) / 30), sp: 1 });
+  if (n >= 25 && n % 5 === 0 && n % 10) groups.push({ ty: 'troll', c: Math.floor(n / 10), sp: 1 });
+  let delay = 0; const w = [];
+  groups.forEach((g, i) => {
+    const gap = clamp(1 - n * .015, .3, 1) * Math.max(.7, Math.sqrt(EN[g.ty].cost) * .75) * (EN[g.ty].boss ? 4 : 1);
+    const pi = m.paths.length > 1 ? (i + n) % m.paths.length : 0;
+    w.push({ ty: g.ty, c: g.c, gap, delay, pi });
+    delay += (m.paths.length > 1 && i % 2 === 0) ? 2 : g.c * gap * .6 + 1.5;
+  });
+  const hp = (1 + (n - 1) * .09 + (n - 1) ** 2 * .004) * Math.pow(1.035, Math.max(0, n - 25));
+  return { groups: w, hp, sm: Math.min(1.4, 1 + (n - 1) * .006) };
+}
+
 /* ================= saved progress ================= */
 const SKEY = 'middle-earth-td-v1';
-let SAVE = { stars: {}, council: {} };
+let SAVE = { stars: {}, council: {}, best: {} };
 function loadSave(hot) {
-  try { const s = JSON.parse(localStorage.getItem(SKEY) || 'null'); if (s && s.stars) SAVE = { stars: s.stars, council: s.council || {} }; } catch (e) { }
+  try { const s = JSON.parse(localStorage.getItem(SKEY) || 'null'); if (s && s.stars) SAVE = { stars: s.stars, council: s.council || {}, best: s.best || {} }; } catch (e) { }
   if (hot && hot.save && hot.save.stars) {
     // keep whichever copy holds more stars
     const sum = o => Object.values(o.stars).reduce((a, b) => a + b, 0);
-    if (sum(hot.save) > sum(SAVE)) SAVE = { stars: hot.save.stars, council: hot.save.council || {} };
+    if (sum(hot.save) > sum(SAVE)) SAVE = { stars: hot.save.stars, council: hot.save.council || {}, best: hot.save.best || SAVE.best || {} };
   }
 }
 function persist() { try { localStorage.setItem(SKEY, JSON.stringify(SAVE)); } catch (e) { } }

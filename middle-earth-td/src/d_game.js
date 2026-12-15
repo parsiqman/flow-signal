@@ -6,11 +6,11 @@ const cvs = $('cv'), ctx = cvs.getContext('2d');
 const S = { speed: 1, paused: false, mute: false, diff: 0, scene: 'menu' };
 let G = null;
 
-function newGame(mi, heroic, demo) {
-  const m = MAPS[mi];
+function newGame(mi, mode, demo) {
+  const m = MAPS[mi], heroic = mode === 1 || mode === true, endless = mode === 2;
   G = {
-    mi, m, heroic: !!heroic, demo: !!demo, paths: m.paths.map(buildPath), riverPts: m.river ? catmull(m.river, 18) : null,
-    gold: m.gold + 50 * CU('lembas'), lives: (heroic ? 10 : 20) + 3 * CU('hope'), wave: 0, waves: genWaves(m), spawns: [],
+    mi, m, heroic, endless, modeN: endless ? 2 : heroic ? 1 : 0, demo: !!demo, paths: m.paths.map(buildPath), riverPts: m.river ? catmull(m.river, 18) : null,
+    gold: m.gold + 50 * CU('lembas'), lives: (heroic ? 10 : 20) + 3 * CU('hope'), wave: 0, waves: endless ? [] : genWaves(m), spawns: [],
     enemies: [], towers: [], units: [], riders: [], pend: [], shots: [], parts: [], texts: [], fx: [],
     cd: { eagles: 0, rangers: 0, light: 0 }, time: 0, nextT: null, uid: 0, seen: {}, kills: 0, built: 0,
     sel: null, build: null, mode: null, over: false, decoLights: [], amb: [], banner: null, mx: -99, my: -99, hover: false,
@@ -19,8 +19,10 @@ function newGame(mi, heroic, demo) {
   G.maxLives = G.lives;
   G.goalBox = GOALBOX[m.theme];
   G.bg = renderBG(m, G);
+  ensureWaves();
   return G;
 }
+function ensureWaves() { if (G.endless) while (G.waves.length < G.wave + 2) G.waves.push(endlessWave(G.m, G.waves.length + 1)); }
 
 /* ================= stats ================= */
 const TS = t => { const d = TW[t.type]; return t.br != null ? d.br[t.br] : d.lv[t.lv]; };
@@ -103,7 +105,7 @@ function hurt(e, amt, type) {
 function kill(e) {
   e.dead = true;
   if (!G.demo) {
-    const b = Math.round(e.def.bounty * 1.3 * (1 + .08 * CU('treasury')));
+    const b = Math.round(e.def.bounty * 1.3 * (1 + .08 * CU('treasury')) * (G.endless ? 1 + (G.wave - 1) * .03 : 1));
     G.gold += b; G.kills++; txt(e.x, e.y - (EH[e.type] || 30) * .7, '+' + b, '#ffd85a');
     sfx('coin');
   }
@@ -111,9 +113,9 @@ function kill(e) {
   burst(e.x, e.y - (e.def.flying ? 30 : 8), e.def.boss ? 40 : 8, e.type === 'balrog' ? '#ff7a22' : '#3b3328', e.def.boss ? 160 : 60, { g: 160 });
   if (e.def.boss) { ring(e.x, e.y, 10, 160, .8, 'rgba(255,220,160,1)', 5); sfx('boom'); }
 }
-function spawnEnemy(ty, pi, hpMul) {
+function spawnEnemy(ty, pi, hpMul, sm) {
   const def = EN[ty], p = G.paths[pi], q = posAt(p, 0);
-  const e = { id: ++G.uid, type: ty, def, pi, d: 0, off: def.boss ? 0 : rnd(-12, 12), x: q.x, y: q.y, hp: def.hp * hpMul, maxHp: def.hp * hpMul, face: Math.cos(q.a) < 0 ? -1 : 1, slow: 0, slowT: 0, stun: 0, burn: 0, burnT: 0, flash: 0, block: null, atk: rnd(.5, 1), t: rnd(10), swing: 0, dead: false };
+  const e = { id: ++G.uid, type: ty, def, pi, d: 0, off: def.boss ? 0 : rnd(-12, 12), x: q.x, y: q.y, hp: def.hp * hpMul, maxHp: def.hp * hpMul, face: Math.cos(q.a) < 0 ? -1 : 1, slow: 0, slowT: 0, stun: 0, burn: 0, burnT: 0, flash: 0, block: null, atk: rnd(.5, 1), t: rnd(10), swing: 0, dead: false, sm: sm || 1 };
   G.enemies.push(e);
   if (!G.seen[ty] && !G.demo) { G.seen[ty] = 1; toast(ty); if (def.boss) { G.banner = { s: def.name, sub: 'has entered the field', t: 0, T: 3 }; sfx(ty === 'balrog' ? 'roar' : 'horn'); } }
 }
@@ -146,7 +148,7 @@ function targets(t, range, air, ground, n, mode) {
 }
 function aimY(e) { return e.y - (e.def.flying ? (EH[e.type] || 40) * .55 : (EH[e.type] || 30) * .45); }
 function predict(e, T) {
-  const p = G.paths[e.pi], sp = e.block || e.stun > 0 ? 0 : e.def.spd * (1 - e.slow);
+  const p = G.paths[e.pi], sp = e.block || e.stun > 0 ? 0 : e.def.spd * (e.sm || 1) * (1 - e.slow);
   const q = posAt(p, e.d + sp * T); return { x: q.x - Math.sin(q.a) * e.off, y: q.y + Math.cos(q.a) * e.off };
 }
 
@@ -423,7 +425,7 @@ function updateEnemies(dt) {
       continue;
     }
     const p = G.paths[e.pi];
-    e.d += e.def.spd * (1 - e.slow) * dt;
+    e.d += e.def.spd * (e.sm || 1) * (1 - e.slow) * dt;
     if (e.d >= p.len) {
       e.dead = true; e.leaked = true;
       if (!G.demo) { G.lives -= e.def.lives; sfx('hurt'); G.shake = .3; txt(e.x, e.y - 30, '-' + e.def.lives, '#ff7a64', true); }
@@ -439,22 +441,24 @@ function updateEnemies(dt) {
 
 /* ================= waves ================= */
 function callWave() {
+  ensureWaves();
   if (G.wave >= G.waves.length || G.over) return;
   if (G.wave > 0 && G.nextT != null) { const b = Math.round(G.nextT * 1.5); if (b > 0) { G.gold += b; txt(W / 2, 120, 'Early call +' + b, '#ffd85a', true); } }
   const w = G.waves[G.wave]; G.wave++;
   const hm = w.hp * (G.heroic ? 1.4 : 1);
-  for (const g of w.groups) for (let k = 0; k < g.c; k++) G.spawns.push({ at: G.time + g.delay + k * g.gap, ty: g.ty, pi: g.pi, hp: EN[g.ty].boss ? 1 + (hm - 1) * .35 : hm });
+  for (const g of w.groups) for (let k = 0; k < g.c; k++) G.spawns.push({ at: G.time + g.delay + k * g.gap, ty: g.ty, pi: g.pi, hp: EN[g.ty].boss ? 1 + (hm - 1) * (G.endless ? .6 : .35) : hm, sm: w.sm || 1 });
+  ensureWaves();
   G.nextT = null;
   if (!G.demo) {
     let inc = 0; for (const t of G.towers) if (t.type === 'farm') { const v = farmInc(t); inc += v; txt(t.x, t.y - 40, '+' + v, '#ffd85a'); }
     const aid = G.wave > 1 ? 15 + 4 * G.wave : 0;
     G.gold += inc + aid;
-    G.banner = { s: 'Wave ' + G.wave, sub: G.wave === G.waves.length ? 'The final assault' : (inc + aid ? 'The Free Peoples send ' + (inc + aid) + ' gold' : ''), t: 0, T: 2.2 };
+    G.banner = { s: 'Wave ' + G.wave, sub: !G.endless && G.wave === G.waves.length ? 'The final assault' : G.endless && G.wave % 10 === 0 ? 'The darkness deepens' : (inc + aid ? 'The Free Peoples send ' + (inc + aid) + ' gold' : ''), t: 0, T: 2.2 };
     sfx('horn'); uiDirty = true;
   }
 }
 function updateWaves(dt) {
-  for (const s of G.spawns) if (s.at <= G.time) { spawnEnemy(s.ty, s.pi, s.hp); s.done = 1; }
+  for (const s of G.spawns) if (s.at <= G.time) { spawnEnemy(s.ty, s.pi, s.hp, s.sm); s.done = 1; }
   if (G.spawns.length) G.spawns = G.spawns.filter(s => !s.done);
   if (G.wave > 0 && G.wave < G.waves.length && !G.spawns.length) {
     if (G.nextT == null) G.nextT = G.enemies.length ? 30 : 15;
@@ -462,7 +466,7 @@ function updateWaves(dt) {
   }
   if (G.demo) { if (!G.spawns.length && G.enemies.length < 6) { if (G.wave >= G.waves.length) G.wave = 0; G.nextT = null; callWave(); } return; }
   if (!G.over && G.lives <= 0) { G.lives = 0; endGame(false); }
-  else if (!G.over && G.wave === G.waves.length && !G.spawns.length && !G.enemies.length) endGame(true);
+  else if (!G.over && !G.endless && G.wave === G.waves.length && !G.spawns.length && !G.enemies.length) endGame(true);
 }
 
 /* ================= spells ================= */

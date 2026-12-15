@@ -291,16 +291,16 @@ function infoKey() {
 }
 function ui(dt) {
   if (!G) return;
-  $('gold').textContent = Math.floor(G.gold); $('lives').textContent = G.lives; $('wave').textContent = G.wave + '/' + G.waves.length;
+  $('gold').textContent = Math.floor(G.gold); $('lives').textContent = G.lives; $('wave').textContent = G.endless ? G.wave + ' ∞' : G.wave + '/' + G.waves.length;
   const key = infoKey(), dirty = uiDirty;
   if (uiDirty || key !== lastKey) { renderInfo(); uiDirty = false; lastKey = key; }
   if (G.sel && !isTw(G.sel)) { const h = $('ehp'); if (h) h.textContent = Math.max(0, Math.ceil(G.sel.hp)) + ' / ' + Math.round(G.sel.maxHp); if (G.sel.dead) { G.sel = null; uiDirty = true; } }
   if (Math.floor(G.gold) !== lastGold || dirty) { lastGold = Math.floor(G.gold); for (const k of TORDER) { const c = $('c-' + k); c.classList.toggle('poor', G.gold < TW[k].lv[0].cost); c.classList.toggle('sel', G.mode === 'build' && G.build === k); } }
   for (const id in SPELLS) { const b = $('sp-' + id), c = Math.max(0, G.cd[id]); b.querySelector('.cd').style.setProperty('--p', c / (SPELLS[id].cd * (1 - .12 * CU('wings')))); b.querySelector('.cs').textContent = c > 0 ? Math.ceil(c) : ''; b.classList.toggle('sel', G.mode === 'spell' && G.spell === id); }
-  const nb = $('next'), done = G.wave >= G.waves.length;
+  const nb = $('next'), done = !G.endless && G.wave >= G.waves.length;
   nb.disabled = done || G.demo || G.over;
   $('nextt').textContent = G.wave === 0 ? 'Sound the horn' : done ? 'Last wave' : 'Next wave';
-  $('nexts').textContent = G.wave === 0 ? 'Wave 1 of ' + G.waves.length : (!done && G.nextT != null ? 'in ' + Math.ceil(G.nextT) + 's · +' + Math.round(G.nextT * 1.5) + 'g' : done ? (G.enemies.length + G.spawns.length) + ' foes left' : 'marching…');
+  $('nexts').textContent = G.wave === 0 ? (G.endless ? 'Endless' : 'Wave 1 of ' + G.waves.length) : (!done && G.nextT != null ? 'in ' + Math.ceil(G.nextT) + 's · +' + Math.round(G.nextT * 1.5) + 'g' : done ? (G.enemies.length + G.spawns.length) + ' foes left' : 'marching…');
   if (lastPv !== G.wave + G.mi * 100) {
     lastPv = G.wave + G.mi * 100; const pv = $('nextpv'); pv.innerHTML = '';
     if (!done) { const types = [...new Set(G.waves[G.wave].groups.map(g => g.ty))]; for (const ty of types) { const c = document.createElement('canvas'); c.width = c.height = 44; c.title = EN[ty].name; iconEnemy(c, ty); pv.appendChild(c); } }
@@ -392,11 +392,12 @@ const THUMBS = {};
 function renderMenu() {
   const sb = storedBattle(), cb = $('contB');
   cb.style.display = sb ? '' : 'none';
-  if (sb) { cb.textContent = 'Continue: ' + MAPS[sb.mi].name + ' · wave ' + sb.wave + '/' + MAPS[sb.mi].nw; cb.onclick = () => { initAudio(); restoreBattle(sb); }; }
+  if (sb) { cb.textContent = 'Continue: ' + MAPS[sb.mi].name + ' · wave ' + sb.wave + (sb.mode === 2 ? ' (endless)' : '/' + MAPS[sb.mi].nw); cb.onclick = () => { initAudio(); restoreBattle(sb); }; }
   const se = starsEarned(); $('starsTotal').textContent = '★ ' + se + ' / ' + MAPS.length * 6;
   $('maps').innerHTML = MAPS.map((m, i) => {
-    const sn = SAVE.stars[i + 'n'] || 0, sh = SAVE.stars[i + 'h'] || 0, st = S.diff ? sh : sn;
-    return `<button class="mcard ${mapUnlocked(i) ? '' : 'lock'}" data-i="${i}"><canvas width="320" height="180" id="th${i}"></canvas><span class="st">${[0, 1, 2].map(k => star(k < st)).join('')}</span><div><h3>${i + 1}. ${m.name}</h3><p>${m.sub}</p><p style="color:#cfc8ad">${m.nw} waves · ${m.paths.length > 1 ? 'two roads' : 'one road'}</p></div></button>`;
+    const sn = SAVE.stars[i + 'n'] || 0, sh = SAVE.stars[i + 'h'] || 0, st = S.diff ? sh : sn, en = S.diff === 2, best = SAVE.best[i] || 0;
+    const badge = en ? `<span class="st"><b class="cz" style="color:#ffe9a8;font-size:15px">${best ? 'Best: wave ' + best : 'No stand yet'}</b></span>` : `<span class="st">${[0, 1, 2].map(k => star(k < st)).join('')}</span>`;
+    return `<button class="mcard ${en || mapUnlocked(i) ? '' : 'lock'}" data-i="${i}"><canvas width="320" height="180" id="th${i}"></canvas>${badge}<div><h3>${i + 1}. ${m.name}</h3><p>${m.sub}</p><p style="color:#cfc8ad">${en ? 'Endless waves' : m.nw + ' waves'} · ${m.paths.length > 1 ? 'two roads' : 'one road'}</p></div></button>`;
   }).join('');
   MAPS.forEach((m, i) => {
     const c = $('th' + i), g = c.getContext('2d');
@@ -419,16 +420,16 @@ $('psHelp').onclick = () => { helpReturn = 'ovPause'; show('ovHelp'); };
 $('hpBack').onclick = () => show(helpReturn);
 $('diff').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; S.diff = +b.dataset.d; $('diff').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); renderMenu(); };
 $('psResume').onclick = () => { hideAll(); S.paused = !!S.pausedBefore; };
-$('psRestart').onclick = () => startGame(G.mi, G.heroic);
+$('psRestart').onclick = () => startGame(G.mi, G.modeN);
 $('psQuit').onclick = () => toMenu();
-$('endRetry').onclick = () => startGame(G.mi, G.heroic);
+$('endRetry').onclick = () => startGame(G.mi, G.modeN);
 $('endMenu').onclick = () => toMenu();
-$('endNext').onclick = () => startGame(Math.min(MAPS.length - 1, G.mi + 1), G.heroic);
+$('endNext').onclick = () => startGame(Math.min(MAPS.length - 1, G.mi + 1), G.modeN);
 
-function startGame(mi, heroic = !!S.diff) {
-  newGame(mi, heroic); S.scene = 'game'; S.paused = false; $('pause').textContent = '❚❚'; $('pause').classList.remove('on');
+function startGame(mi, mode = S.diff) {
+  newGame(mi, mode); const heroic = G.heroic; S.scene = 'game'; S.paused = false; $('pause').textContent = '❚❚'; $('pause').classList.remove('on');
   hideAll(); uiDirty = true; lastGold = -1; lastPv = -1;
-  G.banner = { s: MAPS[mi].name, sub: heroic ? 'Heroic · Build your defences, then sound the horn' : 'Build your defences, then sound the horn', t: 0, T: 3.5 };
+  G.banner = { s: MAPS[mi].name, sub: G.endless ? 'Endless · The waves never stop. Hold as long as you can' : heroic ? 'Heroic · Build your defences, then sound the horn' : 'Build your defences, then sound the horn', t: 0, T: 3.5 };
 }
 function toMenu() { if (S.scene === 'game' && G && !G.over) storeBattle(); startDemo(); show('ovMenu'); }
 function startDemo() {
@@ -441,6 +442,7 @@ function startDemo() {
 }
 function endGame(win) {
   G.over = true; clearBattle();
+  if (G.endless) { endEndless(); return; }
   const key = G.mi + (G.heroic ? 'h' : 'n'), frac = G.lives / G.maxLives;
   const stars = win ? (frac >= .9 ? 3 : frac >= .5 ? 2 : 1) : 0;
   const prev = SAVE.stars[key] || 0;
@@ -452,6 +454,20 @@ function endGame(win) {
     $('endP').textContent = win ? (stars > prev ? `You earned ${stars - prev} new star${stars - prev > 1 ? 's' : ''}. Spend them at the Council of Elrond.` : 'The Free Peoples hold. ' + (stars < 3 ? 'Lose fewer lives for more stars.' : 'A flawless defence.')) : `The enemy broke through on wave ${G.wave} of ${G.waves.length}. Upgrades from the Council may turn the tide.`;
     $('endS').innerHTML = `<div>Foes slain<b>${G.kills}</b></div><div>Lives left<b>${G.lives}/${G.maxLives}</b></div><div>Defences<b>${G.towers.length}</b></div><div>Soldiers<b>${G.units.length}</b></div>`;
     $('endNext').style.display = win && G.mi < MAPS.length - 1 ? '' : 'none';
+    show('ovEnd');
+  }, 1300);
+}
+
+function endEndless() {
+  const held = Math.max(0, G.wave - 1), prev = SAVE.best[G.mi] || 0, rec = held > prev;
+  if (rec) { SAVE.best[G.mi] = held; persist(); }
+  setTimeout(() => {
+    sfx(rec ? 'win' : 'lose');
+    $('endT').textContent = rec ? 'A new record' : 'The line has fallen';
+    $('endStars').innerHTML = `<span class="big" style="font-size:clamp(40px,7vw,72px)">Wave ${held}</span>`;
+    $('endP').textContent = rec ? (prev ? `You held ${held - prev} wave${held - prev > 1 ? 's' : ''} longer than your old best of ${prev} on ${G.m.name}.` : `Your first endless stand on ${G.m.name}. Now beat it.`) : `You held ${held} wave${held === 1 ? '' : 's'}. Your best here is ${prev}.`;
+    $('endS').innerHTML = `<div>Foes slain<b>${G.kills}</b></div><div>Defences<b>${G.towers.length}</b></div><div>Soldiers<b>${G.units.length}</b></div><div>Gold left<b>${Math.floor(G.gold)}</b></div>`;
+    $('endNext').style.display = 'none';
     show('ovEnd');
   }, 1300);
 }
@@ -477,19 +493,19 @@ const BKEY = 'middle-earth-td-battle-v1';
 function snapBattle() {
   if (!G || G.demo || G.over || S.scene !== 'game') return null;
   return {
-    mi: G.mi, h: G.heroic, gold: G.gold, lives: G.lives, max: G.maxLives, wave: G.wave, nextT: G.nextT, kills: G.kills, built: G.built, cd: { ...G.cd }, seen: { ...G.seen },
+    mi: G.mi, h: G.heroic, mode: G.modeN, gold: G.gold, lives: G.lives, max: G.maxLives, wave: G.wave, nextT: G.nextT, kills: G.kills, built: G.built, cd: { ...G.cd }, seen: { ...G.seen },
     towers: G.towers.map(t => ({ type: t.type, x: t.x, y: t.y, lv: t.lv, br: t.br, spent: t.spent, mode: t.mode, rally: t.rally || null })),
-    enemies: G.enemies.filter(e => !e.dead).map(e => ({ ty: e.type, pi: e.pi, d: e.d, hp: e.hp, max: e.maxHp, off: e.off })),
-    spawns: G.spawns.map(q => ({ at: q.at - G.time, ty: q.ty, pi: q.pi, hp: q.hp })),
+    enemies: G.enemies.filter(e => !e.dead).map(e => ({ ty: e.type, pi: e.pi, d: e.d, hp: e.hp, max: e.maxHp, off: e.off, sm: e.sm })),
+    spawns: G.spawns.map(q => ({ at: q.at - G.time, ty: q.ty, pi: q.pi, hp: q.hp, sm: q.sm })),
   };
 }
 function storeBattle() { if (!G || G.demo || S.scene !== 'game') return; try { const b = snapBattle(); if (b) localStorage.setItem(BKEY, JSON.stringify(b)); } catch (e) { } }
 function clearBattle() { try { localStorage.removeItem(BKEY); } catch (e) { } }
 function storedBattle() { try { const b = JSON.parse(localStorage.getItem(BKEY) || 'null'); return b && MAPS[b.mi] && Array.isArray(b.towers) ? b : null; } catch (e) { return null; } }
 function restoreBattle(b) {
-  newGame(b.mi, b.h); S.scene = 'game'; S.paused = false; $('pause').textContent = '❚❚'; $('pause').classList.remove('on');
+  newGame(b.mi, b.mode != null ? b.mode : (b.h ? 1 : 0)); S.scene = 'game'; S.paused = false; $('pause').textContent = '❚❚'; $('pause').classList.remove('on');
   Object.assign(G, { gold: b.gold, lives: b.lives, maxLives: b.max, wave: b.wave, nextT: b.nextT, kills: b.kills || 0, built: b.built || 0, seen: b.seen || {} });
-  Object.assign(G.cd, b.cd || {});
+  Object.assign(G.cd, b.cd || {}); ensureWaves();
   for (const o of b.towers) {
     if (!TW[o.type]) continue;
     const t = { id: ++G.uid, type: o.type, x: o.x, y: o.y, lv: o.lv, br: o.br, spent: o.spent, cd: .3, cd2: 1, ang: -.6, fire: 0, mode: o.mode || 'first', units: [], haste: 1, t: rnd(10) };
@@ -500,7 +516,7 @@ function restoreBattle(b) {
   for (const o of b.enemies || []) {
     if (!EN[o.ty] || !G.paths[o.pi]) continue;
     spawnEnemy(o.ty, o.pi, 1); const e = G.enemies[G.enemies.length - 1];
-    const q = posAt(G.paths[o.pi], o.d); Object.assign(e, { d: o.d, hp: o.hp, maxHp: o.max, off: o.off, x: q.x - Math.sin(q.a) * o.off, y: q.y + Math.cos(q.a) * o.off });
+    const q = posAt(G.paths[o.pi], o.d); Object.assign(e, { d: o.d, hp: o.hp, maxHp: o.max, off: o.off, sm: o.sm || 1, x: q.x - Math.sin(q.a) * o.off, y: q.y + Math.cos(q.a) * o.off });
   }
   G.spawns = (b.spawns || []).filter(q => EN[q.ty]).map(q => ({ ...q }));
   hideAll(); uiDirty = true; lastGold = -1; lastPv = -1;
