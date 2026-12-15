@@ -143,6 +143,7 @@ h1,h2,h3,.cz{font-family:Cinzel,Georgia,serif;font-weight:800;margin:0;line-heig
       <span style="color:var(--dim);font-size:14px">Heroic: tougher foes, 10 lives, its own stars.</span>
       <span style="flex:1"></span>
       <span class="big" id="starsTotal"></span>
+      <button class="btn" id="contB" style="display:none"></button>
       <button class="btn gold" id="toCouncil">Council of Elrond</button>
       <button class="btn dark" id="toHelp">How to play</button>
     </div>
@@ -1567,6 +1568,7 @@ function update(dt) {
 }
 
 /* ================= render ================= */
+const isTw = o => !!(o && o.units && TW[o.type]);
 let CLOUD = null;
 function cloudSprite() {
   if (CLOUD) return CLOUD;
@@ -1601,7 +1603,7 @@ function render() {
   for (const l of G.decoLights) drawGlow(ctx, l.x, l.y, l.k === 'crack' ? l.r * 1.4 : 18, l.k === 'crack' ? 'rgba(255,100,30,1)' : 'rgba(150,220,255,1)', .25 + .15 * Math.sin(tm * 2 + l.x));
   for (const f of G.fx) if (f.k === 'crater') { const a = 1 - f.t / f.T; ctx.fillStyle = f.burn ? `rgba(40,20,10,${.45 * a})` : `rgba(50,40,25,${.35 * a})`; ell(ctx, f.x, f.y, f.r, f.r * .5); ctx.fill(); if (f.burn) drawGlow(ctx, f.x, f.y, f.r * 1.5, 'rgba(255,110,30,1)', .5 * a); }
   // range of selection
-  const sel = G.sel && G.sel.type ? G.sel : null;
+  const sel = isTw(G.sel) ? G.sel : null;
   if (sel) {
     const s = TS(sel), r = s.range || s.aura;
     if (r) { ctx.fillStyle = 'rgba(255,240,200,.08)'; ctx.strokeStyle = 'rgba(255,240,200,.55)'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 5]); circ(ctx, sel.x, sel.y, r); ctx.fill(); ctx.stroke(); ctx.setLineDash([]); }
@@ -1819,7 +1821,7 @@ function renderInfo() {
   const el = $('info'), sel = G.sel;
   if (!sel || G.demo) { el.style.display = 'none'; return; }
   el.style.display = 'flex';
-  if (!sel.type) { // a foe
+  if (!isTw(sel)) { // a foe
     const d = sel.def;
     const c = `<canvas id="ienemy" width="120" height="120" style="width:60px;height:60px"></canvas>`;
     el.innerHTML = `<div class="ipanel" style="flex-direction:row;gap:12px;align-items:center">${c}<div><h3>${d.name}</h3><p>${d.info}</p></div></div>
@@ -1851,7 +1853,7 @@ function renderInfo() {
 }
 let lastKey = '', lastPv = -1;
 function infoKey() {
-  const t = G.sel; if (!t) return 'none'; if (!t.type) return 'e' + t.id;
+  const t = G.sel; if (!t) return 'none'; if (!isTw(t)) return 'e' + t.id;
   const n = NS(t), d = TW[t.type];
   return [t.id, t.lv, t.br, t.mode, n && G.gold >= n.cost, t.lv === 2 && t.br == null ? d.br.map(b => G.gold >= b.cost).join() : ''].join('|');
 }
@@ -1860,7 +1862,7 @@ function ui(dt) {
   $('gold').textContent = Math.floor(G.gold); $('lives').textContent = G.lives; $('wave').textContent = G.wave + '/' + G.waves.length;
   const key = infoKey(), dirty = uiDirty;
   if (uiDirty || key !== lastKey) { renderInfo(); uiDirty = false; lastKey = key; }
-  if (G.sel && !G.sel.type) { const h = $('ehp'); if (h) h.textContent = Math.max(0, Math.ceil(G.sel.hp)) + ' / ' + Math.round(G.sel.maxHp); if (G.sel.dead) { G.sel = null; uiDirty = true; } }
+  if (G.sel && !isTw(G.sel)) { const h = $('ehp'); if (h) h.textContent = Math.max(0, Math.ceil(G.sel.hp)) + ' / ' + Math.round(G.sel.maxHp); if (G.sel.dead) { G.sel = null; uiDirty = true; } }
   if (Math.floor(G.gold) !== lastGold || dirty) { lastGold = Math.floor(G.gold); for (const k of TORDER) { const c = $('c-' + k); c.classList.toggle('poor', G.gold < TW[k].lv[0].cost); c.classList.toggle('sel', G.mode === 'build' && G.build === k); } }
   for (const id in SPELLS) { const b = $('sp-' + id), c = Math.max(0, G.cd[id]); b.querySelector('.cd').style.setProperty('--p', c / (SPELLS[id].cd * (1 - .12 * CU('wings')))); b.querySelector('.cs').textContent = c > 0 ? Math.ceil(c) : ''; b.classList.toggle('sel', G.mode === 'spell' && G.spell === id); }
   const nb = $('next'), done = G.wave >= G.waves.length;
@@ -1926,8 +1928,8 @@ document.addEventListener('keydown', ev => {
   else if (k === 'f') cycleSpeed();
   else if (k === 'p') togglePause();
   else if (k === 'q') pickSpell('eagles'); else if (k === 'w') pickSpell('rangers'); else if (k === 'e') pickSpell('light');
-  else if (k === 'u' && G.sel && G.sel.type) upgrade(G.sel);
-  else if (k === 's' && G.sel && G.sel.type) sell(G.sel);
+  else if (k === 'u' && isTw(G.sel)) upgrade(G.sel);
+  else if (k === 's' && isTw(G.sel)) sell(G.sel);
 });
 $('next').onclick = () => { initAudio(); if (S.scene === 'game' && !G.over) callWave(); };
 function cycleSpeed() { S.speed = S.speed === 1 ? 2 : S.speed === 2 ? 3 : 1; $('spd').textContent = S.speed + '×'; $('spd').classList.toggle('on', S.speed > 1); }
@@ -1956,6 +1958,9 @@ function hideAll() { OVS.forEach(o => $(o).classList.remove('show')); }
 function openPause() { S.pausedBefore = S.paused; S.paused = true; show('ovPause'); }
 const THUMBS = {};
 function renderMenu() {
+  const sb = storedBattle(), cb = $('contB');
+  cb.style.display = sb ? '' : 'none';
+  if (sb) { cb.textContent = 'Continue: ' + MAPS[sb.mi].name + ' · wave ' + sb.wave + '/' + MAPS[sb.mi].nw; cb.onclick = () => { initAudio(); restoreBattle(sb); }; }
   const se = starsEarned(); $('starsTotal').textContent = '★ ' + se + ' / ' + MAPS.length * 6;
   $('maps').innerHTML = MAPS.map((m, i) => {
     const sn = SAVE.stars[i + 'n'] || 0, sh = SAVE.stars[i + 'h'] || 0, st = S.diff ? sh : sn;
@@ -1993,7 +1998,7 @@ function startGame(mi, heroic = !!S.diff) {
   hideAll(); uiDirty = true; lastGold = -1; lastPv = -1;
   G.banner = { s: MAPS[mi].name, sub: heroic ? 'Heroic · Build your defences, then sound the horn' : 'Build your defences, then sound the horn', t: 0, T: 3.5 };
 }
-function toMenu() { startDemo(); show('ovMenu'); }
+function toMenu() { if (S.scene === 'game' && G && !G.over) storeBattle(); startDemo(); show('ovMenu'); }
 function startDemo() {
   newGame(0, false, true); S.scene = 'menu'; S.paused = false; uiDirty = true; lastPv = -1;
   for (const [ty, x, y, lv, br] of [['archer', 960, 200, 2, 0], ['wizard', 700, 500, 2, null], ['barracks', 600, 470, 1, null], ['catapult', 980, 380, 2, null], ['archer', 360, 300, 1, null], ['ent', 560, 250, 0, null], ['stable', 300, 420, 2, null], ['farm', 330, 600, 2, 0]]) {
@@ -2003,7 +2008,7 @@ function startDemo() {
   callWave();
 }
 function endGame(win) {
-  G.over = true;
+  G.over = true; clearBattle();
   const key = G.mi + (G.heroic ? 'h' : 'n'), frac = G.lives / G.maxLives;
   const stars = win ? (frac >= .9 ? 3 : frac >= .5 ? 2 : 1) : 0;
   const prev = SAVE.stars[key] || 0;
@@ -2025,17 +2030,59 @@ function frame(now) {
   const dt = Math.min(.05, (now - lastT) / 1000); lastT = now;
   if (G) {
     const run = S.scene === 'menu' || (!S.paused && !anyOverlay()) || (G.over && !anyOverlay());
-    if (run) { const n = S.scene === 'game' ? S.speed : 1; for (let i = 0; i < n; i++) update(dt); }
-    render(); ui(dt);
+    try { if (run) { const n = S.scene === 'game' ? S.speed : 1; for (let i = 0; i < n; i++) update(dt); } } catch (e) { oops(e); }
+    try { render(); } catch (e) { oops(e); try { ctx.restore(); } catch (_) { } }
+    try { ui(dt); } catch (e) { oops(e); }
+    saveT -= dt; if (saveT <= 0) { saveT = 3; storeBattle(); }
   }
   requestAnimationFrame(frame);
 }
+let oopsN = 0, saveT = 3;
+function oops(e) { if (oopsN++ < 5) console.error(e); }
+
+/* ================= battle save / resume ================= */
+const BKEY = 'middle-earth-td-battle-v1';
+function snapBattle() {
+  if (!G || G.demo || G.over || S.scene !== 'game') return null;
+  return {
+    mi: G.mi, h: G.heroic, gold: G.gold, lives: G.lives, max: G.maxLives, wave: G.wave, nextT: G.nextT, kills: G.kills, built: G.built, cd: { ...G.cd }, seen: { ...G.seen },
+    towers: G.towers.map(t => ({ type: t.type, x: t.x, y: t.y, lv: t.lv, br: t.br, spent: t.spent, mode: t.mode, rally: t.rally || null })),
+    enemies: G.enemies.filter(e => !e.dead).map(e => ({ ty: e.type, pi: e.pi, d: e.d, hp: e.hp, max: e.maxHp, off: e.off })),
+    spawns: G.spawns.map(q => ({ at: q.at - G.time, ty: q.ty, pi: q.pi, hp: q.hp })),
+  };
+}
+function storeBattle() { if (!G || G.demo || S.scene !== 'game') return; try { const b = snapBattle(); if (b) localStorage.setItem(BKEY, JSON.stringify(b)); } catch (e) { } }
+function clearBattle() { try { localStorage.removeItem(BKEY); } catch (e) { } }
+function storedBattle() { try { const b = JSON.parse(localStorage.getItem(BKEY) || 'null'); return b && MAPS[b.mi] && Array.isArray(b.towers) ? b : null; } catch (e) { return null; } }
+function restoreBattle(b) {
+  newGame(b.mi, b.h); S.scene = 'game'; S.paused = false; $('pause').textContent = '❚❚'; $('pause').classList.remove('on');
+  Object.assign(G, { gold: b.gold, lives: b.lives, maxLives: b.max, wave: b.wave, nextT: b.nextT, kills: b.kills || 0, built: b.built || 0, seen: b.seen || {} });
+  Object.assign(G.cd, b.cd || {});
+  for (const o of b.towers) {
+    if (!TW[o.type]) continue;
+    const t = { id: ++G.uid, type: o.type, x: o.x, y: o.y, lv: o.lv, br: o.br, spent: o.spent, cd: .3, cd2: 1, ang: -.6, fire: 0, mode: o.mode || 'first', units: [], haste: 1, t: rnd(10) };
+    if (o.rally) t.rally = o.rally;
+    G.towers.push(t); if (t.type === 'barracks') { syncUnits(t); for (const u of t.units) { u.x = u.hx; u.y = u.hy; } }
+  }
+  recalcAuras();
+  for (const o of b.enemies || []) {
+    if (!EN[o.ty] || !G.paths[o.pi]) continue;
+    spawnEnemy(o.ty, o.pi, 1); const e = G.enemies[G.enemies.length - 1];
+    const q = posAt(G.paths[o.pi], o.d); Object.assign(e, { d: o.d, hp: o.hp, maxHp: o.max, off: o.off, x: q.x - Math.sin(q.a) * o.off, y: q.y + Math.cos(q.a) * o.off });
+  }
+  G.spawns = (b.spawns || []).filter(q => EN[q.ty]).map(q => ({ ...q }));
+  hideAll(); uiDirty = true; lastGold = -1; lastPv = -1;
+  G.banner = { s: MAPS[b.mi].name, sub: 'Battle resumed at wave ' + b.wave, t: 0, T: 2.5 };
+}
 function boot(data) {
   loadSave(data);
-  try { window.claude?.hot?.snapshot?.(() => ({ save: SAVE })); } catch (e) { }
-  buildDock(); resize(); startDemo(); show('ovMenu');
+  try { window.claude?.hot?.snapshot?.(() => ({ save: SAVE, battle: snapBattle() })); } catch (e) { }
+  buildDock(); resize();
+  if (data && data.battle && data.battle.towers) restoreBattle(data.battle);
+  else { startDemo(); show('ovMenu'); }
+  addEventListener('pagehide', storeBattle); document.addEventListener('visibilitychange', storeBattle);
   new ResizeObserver(resize).observe($('stage'));
-  window.__td = { get G() { return G; }, S, startGame, placeTower, upgrade, callWave, cast, canPlace, update, TW, EN, MAPS, SAVE: () => SAVE, persist, nearestOnPath };
+  window.__td = { get G() { return G; }, S, startGame, placeTower, upgrade, callWave, cast, canPlace, update, TW, EN, MAPS, SAVE: () => SAVE, persist, nearestOnPath, snapBattle, restoreBattle };
   requestAnimationFrame(frame);
 }
 if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data ?? {});
