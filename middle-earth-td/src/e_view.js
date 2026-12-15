@@ -211,6 +211,7 @@ function resize() {
   const st = $('stage'), aw = st.clientWidth - 12, ah = st.clientHeight - 12;
   let w = Math.min(aw, ah * 16 / 9); w = Math.max(200, w); const h = w * 9 / 16;
   const wr = $('wrap'); wr.style.width = w + 'px'; wr.style.height = h + 'px';
+  const inf = $('info'); if (window.innerWidth > 760) { inf.style.left = Math.max(14, (st.clientWidth - w) / 2 + 12) + 'px'; inf.style.bottom = Math.max(14, (st.clientHeight - h) / 2 + 12) + 'px'; } else { inf.style.left = inf.style.bottom = ''; }
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   cvs.width = Math.round(w * dpr); cvs.height = Math.round(h * dpr);
 }
@@ -249,16 +250,16 @@ function statRows(t) {
 }
 function renderInfo() {
   const el = $('info'), sel = G.sel;
-  if (!sel || G.demo) { el.style.display = 'none'; $('build').style.display = 'flex'; return; }
-  el.style.display = 'flex'; $('build').style.display = 'none';
+  if (!sel || G.demo) { el.style.display = 'none'; return; }
+  el.style.display = 'flex';
   if (!sel.type) { // a foe
     const d = sel.def;
     const c = `<canvas id="ienemy" width="120" height="120" style="width:60px;height:60px"></canvas>`;
     el.innerHTML = `<div class="ipanel" style="flex-direction:row;gap:12px;align-items:center">${c}<div><h3>${d.name}</h3><p>${d.info}</p></div></div>
     <div class="ipanel"><div class="sts"><span>Health</span><b id="ehp">${Math.ceil(sel.hp)} / ${Math.round(sel.maxHp)}</b><span>Armour</span><b>${Math.round(d.armor * 100)}%</b><span>Magic resist</span><b>${Math.round(d.mres * 100)}%</b><span>Speed</span><b>${d.spd}</b><span>Lives taken</span><b>${d.lives}</b>${d.flying ? '<span>Flying</span><b>yes</b>' : ''}</div></div>
-    <div class="act"><button class="btn dark" id="iclose">Close</button></div>`;
+<button class="x" id="ix" title="Close (Esc)">✕</button>`;
     iconEnemy($('ienemy'), sel.type);
-    $('iclose').onclick = () => { G.sel = null; uiDirty = true; };
+    $('ix').onclick = () => { G.sel = null; uiDirty = true; };
     return;
   }
   const d = TW[sel.type], s = TS(sel), n = NS(sel), L = sel.br != null ? 4 : sel.lv + 1;
@@ -272,7 +273,8 @@ function renderInfo() {
   const brs = (sel.br == null && sel.lv === 2) ? `<div class="brs">${d.br.map((b, i) => `<button class="br" data-b="${i}" ${G.gold < b.cost ? 'disabled' : ''}><b>${b.name}</b><span>${b.desc}</span><i>${b.cost}g</i></button>`).join('')}</div>` : '';
   const tg = ['archer', 'catapult', 'wizard'].includes(sel.type) ? `<div class="tg">${['first', 'last', 'strong', 'close'].map(m => `<button data-m="${m}" class="${sel.mode === m ? 'on' : ''}">${m[0].toUpperCase() + m.slice(1)}</button>`).join('')}</div>` : '';
   el.innerHTML = `<div class="ipanel"><div style="display:flex;gap:10px;align-items:center"><canvas id="itw" width="96" height="96" style="width:48px;height:48px"></canvas><div><h3>${name}</h3><div class="pips">${[0, 1, 2, 3].map(i => `<span class="${i < L ? 'on' : ''}"></span>`).join('')}</div></div></div><p>${sel.br != null ? d.br[sel.br].desc : d.desc}</p>${tg}</div>
-  <div class="ipanel"><div class="sts">${statRows(sel)}</div></div>${brs}<div class="act">${act}</div>`;
+  <div class="ipanel"><div class="sts">${statRows(sel)}</div></div>${brs}<div class="act">${act}</div><button class="x" id="ix" title="Close (Esc)">✕</button>`;
+  $('ix').onclick = () => { G.sel = null; G.mode = null; uiDirty = true; };
   iconTower($('itw'), sel.type, sel.lv, sel.br);
   const up = $('iup'); if (up) up.onclick = () => upgrade(sel);
   $('isell').onclick = () => sell(sel);
@@ -289,10 +291,10 @@ function infoKey() {
 function ui(dt) {
   if (!G) return;
   $('gold').textContent = Math.floor(G.gold); $('lives').textContent = G.lives; $('wave').textContent = G.wave + '/' + G.waves.length;
-  const key = infoKey();
+  const key = infoKey(), dirty = uiDirty;
   if (uiDirty || key !== lastKey) { renderInfo(); uiDirty = false; lastKey = key; }
   if (G.sel && !G.sel.type) { const h = $('ehp'); if (h) h.textContent = Math.max(0, Math.ceil(G.sel.hp)) + ' / ' + Math.round(G.sel.maxHp); if (G.sel.dead) { G.sel = null; uiDirty = true; } }
-  if (Math.floor(G.gold) !== lastGold || uiDirty) { lastGold = Math.floor(G.gold); for (const k of TORDER) { const c = $('c-' + k); c.classList.toggle('poor', G.gold < TW[k].lv[0].cost); c.classList.toggle('sel', G.mode === 'build' && G.build === k); } }
+  if (Math.floor(G.gold) !== lastGold || dirty) { lastGold = Math.floor(G.gold); for (const k of TORDER) { const c = $('c-' + k); c.classList.toggle('poor', G.gold < TW[k].lv[0].cost); c.classList.toggle('sel', G.mode === 'build' && G.build === k); } }
   for (const id in SPELLS) { const b = $('sp-' + id), c = Math.max(0, G.cd[id]); b.querySelector('.cd').style.setProperty('--p', c / (SPELLS[id].cd * (1 - .12 * CU('wings')))); b.querySelector('.cs').textContent = c > 0 ? Math.ceil(c) : ''; b.classList.toggle('sel', G.mode === 'spell' && G.spell === id); }
   const nb = $('next'), done = G.wave >= G.waves.length;
   nb.disabled = done || G.demo || G.over;
@@ -366,6 +368,16 @@ function togglePause() { S.paused = !S.paused; $('pause').classList.toggle('on',
 $('spd').onclick = cycleSpeed;
 $('pause').onclick = () => { if (S.scene === 'game') togglePause(); };
 $('snd').onclick = () => { initAudio(); S.mute = !S.mute; $('snd').classList.toggle('on', S.mute); $('snd').textContent = S.mute ? '✕' : '♪'; };
+function isFull() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+$('fs').onclick = async () => {
+  const d = document, el = d.documentElement;
+  try {
+    if (isFull()) await (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+    else { const rq = el.requestFullscreen || el.webkitRequestFullscreen; if (!rq) throw 0; await rq.call(el, { navigationUI: 'hide' }); }
+  } catch (e) { toastMsg('Full screen is blocked in this frame: open the game in its own tab, or press your keyboard\'s full-screen key'); }
+};
+const fsSync = () => { $('fs').classList.toggle('on', isFull()); $('fs').title = isFull() ? 'Leave full screen' : 'Full screen'; setTimeout(resize, 60); };
+document.addEventListener('fullscreenchange', fsSync); document.addEventListener('webkitfullscreenchange', fsSync);
 $('menu').onclick = () => { if (S.scene === 'game') openPause(); else show('ovMenu'); };
 
 /* ================= screens ================= */

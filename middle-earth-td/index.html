@@ -30,8 +30,10 @@ h1,h2,h3,.cz{font-family:Cinzel,Georgia,serif;font-weight:800;margin:0;line-heig
 #wrap{position:relative;border-radius:10px;overflow:hidden;box-shadow:0 0 0 2px #0b0c08,0 0 0 5px #3d4233,0 0 0 7px #11130d,0 14px 40px #000c}
 #cv{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
 #dock{flex:none;display:flex;gap:10px;align-items:stretch;padding:8px max(12px,2vw) max(8px,env(safe-area-inset-bottom,0px));background:linear-gradient(#262a1f,#171a12);border-top:2px solid #0b0c08;box-shadow:inset 0 1px 0 #454b39;min-height:118px}
-#build,#info{flex:1;display:flex;gap:8px;overflow-x:auto;scrollbar-width:thin;padding-bottom:2px}
-#info{display:none;align-items:stretch}
+#build{flex:1;display:flex;gap:8px;overflow-x:auto;scrollbar-width:thin;padding-bottom:2px}
+#info{position:absolute;left:14px;bottom:14px;z-index:4;display:none;gap:8px;align-items:stretch;flex-wrap:wrap;max-width:calc(100% - 28px);padding:10px 46px 10px 10px;border-radius:14px;background:#15180fe8;box-shadow:0 0 0 2px #0b0c08,0 0 0 3px #545b48,0 10px 30px #000c}
+#info .x{position:absolute;top:6px;right:6px;width:34px;height:34px;border-radius:8px;background:#3a3f30;font-weight:800;font-size:17px}
+#info .x:hover{background:#5a4a24}
 .card{flex:none;width:96px;display:flex;flex-direction:column;align-items:center;padding:4px 4px 6px;border-radius:10px;background:linear-gradient(#3b4131,#2a2e22);box-shadow:inset 0 1px 0 #5d6550,0 3px 0 #0c0d09;position:relative;transition:transform .08s}
 .card:hover{transform:translateY(-2px)}
 .card canvas{width:72px;height:62px}
@@ -99,7 +101,7 @@ h1,h2,h3,.cz{font-family:Cinzel,Georgia,serif;font-weight:800;margin:0;line-heig
 .tst b{font-family:Cinzel,serif;color:#ffe9a8;display:block;font-size:15px}.tst span{font-size:13.5px;color:#e2dcc6}
 @keyframes tin{from{opacity:0;transform:translateY(-8px)}}
 .help{columns:2 300px;gap:28px;color:#e2dcc6}.help p{margin:0 0 .7em;break-inside:avoid}.help b{color:#ffe9a8}
-@media (max-width:760px){#info{flex-wrap:wrap;overflow:visible}.act{flex-direction:row;flex:1 1 100%}.act .btn{flex:1}.brs{flex-wrap:wrap;flex:1 1 100%}.br{width:auto;flex:1 1 150px}.tst span{display:none}.tst canvas{width:32px;height:32px}.tst{padding:5px 10px}#stage{align-items:flex-start}#dock{flex-direction:column;min-height:0}#side{justify-content:space-between}.spell{width:64px}#next{flex:1;flex-direction:row;gap:8px;min-height:48px}#hud h1{display:none}.card{width:84px}.card canvas{width:60px;height:52px}}
+@media (max-width:760px){#info{left:8px;right:8px;bottom:8px;max-width:none}.act{flex-direction:row;flex:1 1 100%}.act .btn{flex:1}.brs{flex-wrap:wrap;flex:1 1 100%}.br{width:auto;flex:1 1 150px}.tst div span{display:none}.tst canvas{width:32px;height:32px}.tst{padding:5px 10px}#stage{align-items:flex-start}#dock{flex-direction:column;min-height:0}#side{justify-content:space-between}.spell{width:64px}#next{flex:1;flex-direction:row;gap:8px;min-height:48px}#hud h1{display:none}.card{width:84px}.card canvas{width:60px;height:52px}}
 @media (prefers-reduced-motion:reduce){.tst{animation:none}.card{transition:none}}
 </style>
 </head>
@@ -113,14 +115,15 @@ h1,h2,h3,.cz{font-family:Cinzel,Georgia,serif;font-weight:800;margin:0;line-heig
     <button class="hbtn" id="spd" title="Game speed (F)">1×</button>
     <button class="hbtn" id="pause" title="Pause (P)">❚❚</button>
     <button class="hbtn" id="snd" title="Sound">♪</button>
+    <button class="hbtn" id="fs" title="Full screen">⛶</button>
     <button class="hbtn" id="menu" title="Menu">☰</button>
   </header>
   <main id="stage">
     <div id="wrap"><canvas id="cv"></canvas><div id="toast"></div></div>
+    <div id="info"></div>
   </main>
   <footer id="dock">
     <div id="build"></div>
-    <div id="info"></div>
     <div id="side">
       <button class="spell" id="sp-eagles" title="The Eagles are coming (Q)"><canvas width="88" height="88"></canvas>Eagles<div class="cd"></div><span class="cs"></span></button>
       <button class="spell" id="sp-rangers" title="Dúnedain reinforcements (W)"><canvas width="88" height="88"></canvas>Dúnedain<div class="cd"></div><span class="cs"></span></button>
@@ -160,12 +163,13 @@ h1,h2,h3,.cz{font-family:Cinzel,Georgia,serif;font-weight:800;margin:0;line-heig
     <h2>How to play</h2>
     <div class="help" style="margin-top:14px">
       <p><b>Build.</b> Pick a defence in the bar at the bottom (or press 1–7), then click open ground beside the road. Red means you can't build there.</p>
-      <p><b>Upgrade.</b> Click a defence to see its stats. Three levels, then a choice between two legendary forms. Selling returns most of the gold spent.</p>
+      <p><b>Upgrade.</b> Click a defence to see its stats; close the card with ✕, Esc or a right-click. The build bar is always there. Three levels, then a choice between two legendary forms. Selling returns most of the gold spent.</p>
       <p><b>Soldiers and riders.</b> Barracks send Gondor soldiers to block the road; Stables loose Rohirrim who charge back along it, trampling foes. Use “Move rally point” to choose where they stand.</p>
       <p><b>Armour.</b> Uruk-hai and trolls shrug off arrows and stones: use wizards. Shamans resist magic: use steel. Fliers ignore soldiers, catapults and Ents.</p>
       <p><b>Waves.</b> Sound the horn to send the next wave early for bonus gold. You can call waves while the last one is still marching.</p>
       <p><b>Spells.</b> Eagles strike an area; Dúnedain hold the road for a while; the Light of Eärendil stuns everything and sears Nazgûl.</p>
       <p><b>Hobbit farms</b> pay gold at the start of every wave. Build them early.</p>
+      <p><b>Full screen.</b> Press ⛶ at the top right. If your browser blocks it, open the game in its own tab or press your keyboard's full-screen key.</p>
       <p><b>Keys.</b> Space: next wave. F: speed. P: pause. Q/W/E: spells. U: upgrade. S: sell. Esc: cancel.</p>
     </div>
     <div class="row"><button class="btn dark" id="hpBack">Back</button></div>
@@ -1774,6 +1778,7 @@ function resize() {
   const st = $('stage'), aw = st.clientWidth - 12, ah = st.clientHeight - 12;
   let w = Math.min(aw, ah * 16 / 9); w = Math.max(200, w); const h = w * 9 / 16;
   const wr = $('wrap'); wr.style.width = w + 'px'; wr.style.height = h + 'px';
+  const inf = $('info'); if (window.innerWidth > 760) { inf.style.left = Math.max(14, (st.clientWidth - w) / 2 + 12) + 'px'; inf.style.bottom = Math.max(14, (st.clientHeight - h) / 2 + 12) + 'px'; } else { inf.style.left = inf.style.bottom = ''; }
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   cvs.width = Math.round(w * dpr); cvs.height = Math.round(h * dpr);
 }
@@ -1812,16 +1817,16 @@ function statRows(t) {
 }
 function renderInfo() {
   const el = $('info'), sel = G.sel;
-  if (!sel || G.demo) { el.style.display = 'none'; $('build').style.display = 'flex'; return; }
-  el.style.display = 'flex'; $('build').style.display = 'none';
+  if (!sel || G.demo) { el.style.display = 'none'; return; }
+  el.style.display = 'flex';
   if (!sel.type) { // a foe
     const d = sel.def;
     const c = `<canvas id="ienemy" width="120" height="120" style="width:60px;height:60px"></canvas>`;
     el.innerHTML = `<div class="ipanel" style="flex-direction:row;gap:12px;align-items:center">${c}<div><h3>${d.name}</h3><p>${d.info}</p></div></div>
     <div class="ipanel"><div class="sts"><span>Health</span><b id="ehp">${Math.ceil(sel.hp)} / ${Math.round(sel.maxHp)}</b><span>Armour</span><b>${Math.round(d.armor * 100)}%</b><span>Magic resist</span><b>${Math.round(d.mres * 100)}%</b><span>Speed</span><b>${d.spd}</b><span>Lives taken</span><b>${d.lives}</b>${d.flying ? '<span>Flying</span><b>yes</b>' : ''}</div></div>
-    <div class="act"><button class="btn dark" id="iclose">Close</button></div>`;
+<button class="x" id="ix" title="Close (Esc)">✕</button>`;
     iconEnemy($('ienemy'), sel.type);
-    $('iclose').onclick = () => { G.sel = null; uiDirty = true; };
+    $('ix').onclick = () => { G.sel = null; uiDirty = true; };
     return;
   }
   const d = TW[sel.type], s = TS(sel), n = NS(sel), L = sel.br != null ? 4 : sel.lv + 1;
@@ -1835,7 +1840,8 @@ function renderInfo() {
   const brs = (sel.br == null && sel.lv === 2) ? `<div class="brs">${d.br.map((b, i) => `<button class="br" data-b="${i}" ${G.gold < b.cost ? 'disabled' : ''}><b>${b.name}</b><span>${b.desc}</span><i>${b.cost}g</i></button>`).join('')}</div>` : '';
   const tg = ['archer', 'catapult', 'wizard'].includes(sel.type) ? `<div class="tg">${['first', 'last', 'strong', 'close'].map(m => `<button data-m="${m}" class="${sel.mode === m ? 'on' : ''}">${m[0].toUpperCase() + m.slice(1)}</button>`).join('')}</div>` : '';
   el.innerHTML = `<div class="ipanel"><div style="display:flex;gap:10px;align-items:center"><canvas id="itw" width="96" height="96" style="width:48px;height:48px"></canvas><div><h3>${name}</h3><div class="pips">${[0, 1, 2, 3].map(i => `<span class="${i < L ? 'on' : ''}"></span>`).join('')}</div></div></div><p>${sel.br != null ? d.br[sel.br].desc : d.desc}</p>${tg}</div>
-  <div class="ipanel"><div class="sts">${statRows(sel)}</div></div>${brs}<div class="act">${act}</div>`;
+  <div class="ipanel"><div class="sts">${statRows(sel)}</div></div>${brs}<div class="act">${act}</div><button class="x" id="ix" title="Close (Esc)">✕</button>`;
+  $('ix').onclick = () => { G.sel = null; G.mode = null; uiDirty = true; };
   iconTower($('itw'), sel.type, sel.lv, sel.br);
   const up = $('iup'); if (up) up.onclick = () => upgrade(sel);
   $('isell').onclick = () => sell(sel);
@@ -1852,10 +1858,10 @@ function infoKey() {
 function ui(dt) {
   if (!G) return;
   $('gold').textContent = Math.floor(G.gold); $('lives').textContent = G.lives; $('wave').textContent = G.wave + '/' + G.waves.length;
-  const key = infoKey();
+  const key = infoKey(), dirty = uiDirty;
   if (uiDirty || key !== lastKey) { renderInfo(); uiDirty = false; lastKey = key; }
   if (G.sel && !G.sel.type) { const h = $('ehp'); if (h) h.textContent = Math.max(0, Math.ceil(G.sel.hp)) + ' / ' + Math.round(G.sel.maxHp); if (G.sel.dead) { G.sel = null; uiDirty = true; } }
-  if (Math.floor(G.gold) !== lastGold || uiDirty) { lastGold = Math.floor(G.gold); for (const k of TORDER) { const c = $('c-' + k); c.classList.toggle('poor', G.gold < TW[k].lv[0].cost); c.classList.toggle('sel', G.mode === 'build' && G.build === k); } }
+  if (Math.floor(G.gold) !== lastGold || dirty) { lastGold = Math.floor(G.gold); for (const k of TORDER) { const c = $('c-' + k); c.classList.toggle('poor', G.gold < TW[k].lv[0].cost); c.classList.toggle('sel', G.mode === 'build' && G.build === k); } }
   for (const id in SPELLS) { const b = $('sp-' + id), c = Math.max(0, G.cd[id]); b.querySelector('.cd').style.setProperty('--p', c / (SPELLS[id].cd * (1 - .12 * CU('wings')))); b.querySelector('.cs').textContent = c > 0 ? Math.ceil(c) : ''; b.classList.toggle('sel', G.mode === 'spell' && G.spell === id); }
   const nb = $('next'), done = G.wave >= G.waves.length;
   nb.disabled = done || G.demo || G.over;
@@ -1929,6 +1935,16 @@ function togglePause() { S.paused = !S.paused; $('pause').classList.toggle('on',
 $('spd').onclick = cycleSpeed;
 $('pause').onclick = () => { if (S.scene === 'game') togglePause(); };
 $('snd').onclick = () => { initAudio(); S.mute = !S.mute; $('snd').classList.toggle('on', S.mute); $('snd').textContent = S.mute ? '✕' : '♪'; };
+function isFull() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+$('fs').onclick = async () => {
+  const d = document, el = d.documentElement;
+  try {
+    if (isFull()) await (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+    else { const rq = el.requestFullscreen || el.webkitRequestFullscreen; if (!rq) throw 0; await rq.call(el, { navigationUI: 'hide' }); }
+  } catch (e) { toastMsg('Full screen is blocked in this frame: open the game in its own tab, or press your keyboard\'s full-screen key'); }
+};
+const fsSync = () => { $('fs').classList.toggle('on', isFull()); $('fs').title = isFull() ? 'Leave full screen' : 'Full screen'; setTimeout(resize, 60); };
+document.addEventListener('fullscreenchange', fsSync); document.addEventListener('webkitfullscreenchange', fsSync);
 $('menu').onclick = () => { if (S.scene === 'game') openPause(); else show('ovMenu'); };
 
 /* ================= screens ================= */
