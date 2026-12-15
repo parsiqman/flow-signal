@@ -24,6 +24,11 @@ const EN = {
   mumak: { name: 'Mûmak of Harad', hp: 3200, spd: 19, armor: .35, mres: .2, bounty: 250, lives: 6, r: 40, dmg: 60, cost: 70, boss: true, info: 'A towering war-beast. Tramples soldiers and costs 6 lives.' },
   witch: { name: 'The Witch-king', hp: 6000, spd: 28, armor: .3, mres: .45, bounty: 400, lives: 12, r: 32, flying: true, cost: 150, boss: true, info: 'Lord of the Nazgûl. No man can hinder him.' },
   balrog: { name: 'Balrog of Morgoth', hp: 8000, spd: 21, armor: .4, mres: .3, bounty: 500, lives: 12, r: 42, dmg: 120, cost: 180, boss: true, info: 'A demon of the ancient world, of shadow and flame. Burns all soldiers near it.' },
+  spider: { name: 'Mirkwood Spider', hp: 55, spd: 70, armor: .1, mres: 0, bounty: 4, lives: 1, r: 10, dmg: 6, cost: 1.4, info: 'Fast, many-legged hunters out of the dark of Mirkwood.' },
+  harad: { name: 'Haradrim', hp: 115, spd: 44, armor: .25, mres: .1, bounty: 9, lives: 1, r: 11, dmg: 10, cost: 3.2, info: 'Spearmen of the South in scarlet and gold.' },
+  gothmog: { name: 'Gothmog of Morgul', hp: 7000, spd: 24, armor: .45, mres: .25, bounty: 450, lives: 12, r: 26, dmg: 80, cost: 160, boss: true, info: 'Lieutenant of Minas Morgul. Drives the foes around him faster and calls up fresh orcs.' },
+  shelob: { name: 'Shelob', hp: 9000, spd: 26, armor: .5, mres: .2, bounty: 500, lives: 12, r: 34, dmg: 100, cost: 170, boss: true, info: 'The great spider of Cirith Ungol. Webs your soldiers fast and spills her brood as she is wounded.' },
+  drake: { name: 'Fire-drake of the North', hp: 8000, spd: 30, armor: .45, mres: .4, bounty: 500, lives: 12, r: 36, flying: true, cost: 180, boss: true, info: 'A winged dragon of the Grey Mountains. Its fire scorches your defences and silences them for a time.' },
 };
 
 /* ================= defences ================= */
@@ -157,8 +162,18 @@ function genWaves(m) {
 
 /* ================= endless mode ================= */
 // every map's foes, unlocked by wave number; a boss every 10th wave, troll squads every 5th from wave 25
-const ENDLESS_ROSTER = [['goblin', 1, 3], ['orc', 1, 3], ['crow', 3, 1.5], ['warg', 4, 2], ['uruk', 6, 2.2], ['shaman', 8, 1.4], ['troll', 10, 1], ['nazgul', 14, .8]];
-const ENDLESS_BOSS = ['mumak', 'balrog', 'witch'];
+const ENDLESS_ROSTER = [['goblin', 1, 3], ['orc', 1, 3], ['crow', 3, 1.5], ['warg', 4, 2], ['uruk', 6, 2.2], ['shaman', 8, 1.4], ['troll', 10, 1], ['spider', 12, 1.8], ['nazgul', 14, .8], ['harad', 16, 1.6]];
+// waves 10-60 meet six bosses; from wave 70 they return in the same order, stronger each time round
+const ENDLESS_BOSS = ['mumak', 'balrog', 'witch', 'gothmog', 'shelob', 'drake'];
+const BOSSLINE = { mumak: 'The Mûmakil of Harad thunder in', balrog: 'Drums in the deep. It comes.', witch: 'The Lord of the Nazgûl rides', gothmog: 'Gothmog leads the host of Morgul', shelob: 'Something stirs in the dark of Cirith Ungol', drake: 'A dragon is loose from the North' };
+const ELITE = {
+  mumak: { tag: 'Armoured', info: 'Plated in bronze (more armour), with a Haradrim host at its feet.' },
+  balrog: { tag: 'Shadow and flame', info: 'No slow, root or stun can hold it now, and its fire reaches further.' },
+  witch: { tag: 'The Black Breath', info: 'Freezes your soldiers and riders with dread, and his Nazgûl ride with him.' },
+  gothmog: { tag: 'Lord of Uruks', info: 'Now calls up Uruk-hai, and more often.' },
+  shelob: { tag: 'Brood-mother', info: 'Webs more often and spills a far larger brood.' },
+  drake: { tag: 'Wildfire', info: 'Breathes fire more often, over a wider area.' },
+};
 function endlessWave(m, n) {
   const R = seeded(m.seed * 7919 + n * 104729), groups = [];
   let bud = 10 * Math.pow(1 + (n - 1) * .5, 1.35);
@@ -170,14 +185,21 @@ function endlessWave(m, n) {
     const cost = EN[pick[0]].cost, share = k === parts - 1 ? bud : bud * (.35 + R() * .3);
     const c = Math.max(1, Math.round(share / cost)); groups.push({ ty: pick[0], c }); bud -= c * cost;
   }
-  if (n % 10 === 0) groups.push({ ty: ENDLESS_BOSS[(n / 10 - 1) % 3], c: 1 + Math.floor((n - 10) / 30), sp: 1 });
+  if (n % 10 === 0) {
+    const i = n / 10 - 1, k = Math.floor(i / ENDLESS_BOSS.length), b = ENDLESS_BOSS[i % ENDLESS_BOSS.length];
+    groups.push({ ty: b, c: 1 + k, sp: 1, el: k });
+    if (k && b === 'mumak') groups.push({ ty: 'harad', c: 8 + 4 * k, sp: 1 });
+    if (k && b === 'witch') groups.push({ ty: 'nazgul', c: 2 + k, sp: 1 });
+  }
   if (n >= 25 && n % 5 === 0 && n % 10) groups.push({ ty: 'troll', c: Math.floor(n / 10), sp: 1 });
-  let delay = 0; const w = [];
+  let delay = 0, sd = 6; const w = [];
   groups.forEach((g, i) => {
     const gap = clamp(1 - n * .015, .3, 1) * Math.max(.7, Math.sqrt(EN[g.ty].cost) * .75) * (EN[g.ty].boss ? 4 : 1);
     const pi = m.paths.length > 1 ? (i + n) % m.paths.length : 0;
-    w.push({ ty: g.ty, c: g.c, gap, delay, pi });
-    delay += (m.paths.length > 1 && i % 2 === 0) ? 2 : g.c * gap * .6 + 1.5;
+    // bosses and their escorts march in early rather than queueing behind the whole horde
+    if (g.sp) { w.push({ ty: g.ty, c: g.c, gap, delay: sd, pi, el: g.el || 0 }); sd += 3; return; }
+    w.push({ ty: g.ty, c: g.c, gap, delay, pi, el: g.el || 0 });
+    delay += (m.paths.length > 1 && i % 2 === 0) ? 2 : Math.min(18, g.c * gap * .6 + 1.5);
   });
   const hp = (1 + (n - 1) * .09 + (n - 1) ** 2 * .004) * Math.pow(1.035, Math.max(0, n - 25));
   return { groups: w, hp, sm: Math.min(1.4, 1 + (n - 1) * .006) };

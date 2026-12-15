@@ -12,17 +12,25 @@ function hpBar(x, y, w, f, col) {
   ctx.fillStyle = 'rgba(0,0,0,.65)'; ctx.fillRect(x - w / 2 - 1, y - 1, w + 2, 5);
   ctx.fillStyle = col; ctx.fillRect(x - w / 2, y, w * clamp(f, 0, 1), 3);
 }
+function drawWeb(x, y, k) {
+  if (k === 'fear') { drawGlow(ctx, x, y, 18, 'rgba(110,170,110,1)', .55); return; }
+  ctx.strokeStyle = 'rgba(245,245,240,.8)'; ctx.lineWidth = 1; ctx.beginPath();
+  for (let i = 0; i < 4; i++) { const a = i * .8; ctx.moveTo(x + Math.cos(a) * 11, y + Math.sin(a) * 14); ctx.lineTo(x - Math.cos(a) * 11, y - Math.sin(a) * 14); }
+  ctx.moveTo(x + 7, y); ctx.ellipse(x, y, 7, 10, 0, 0, TAU); ctx.stroke();
+}
 function drawUnit(u) {
   const L = SLOOK[u.look] || SLOOK.gondor;
   shadow(ctx, u.x, u.y, 7, 2.6);
   const ranged = u.ranged && !u.tgt;
   hum(ctx, { ...L, x: u.x, y: u.y, f: u.face, s: u.look === 'guard' ? 1.08 : .95, walk: u.moving ? u.t * 9 : 0, swing: u.swing > 0 ? 1 - u.swing / .3 : null, weapon: ranged ? 'bow' : L.weapon });
   if (u.flash > 0) drawGlow(ctx, u.x, u.y - 12, 14, 'rgba(255,80,60,1)', .5);
+  if (u.web > 0) drawWeb(u.x, u.y - 13, u.webK);
 }
 function drawRider(r) {
   const tw = r.tw, sp = tw && tw.br === 1;
   shadow(ctx, r.x, r.y, 16, 4);
   drawHorse(ctx, r.x, r.y, r.face, .95, r.t, r.col, { tunic: '#2f5a2a', armor: '#b8bcc2', helm: '#d8b450', plume: '#f2eee0', skin: '#e0b48c', legs: '#3a3022', cape: '#2f6b3a', weapon: 'spear', walk: 0, swing: sp ? .9 : .6 });
+  if (r.web > 0) drawWeb(r.x, r.y - 20, r.webK);
 }
 function render() {
   const k = cvs.width / W;
@@ -53,6 +61,7 @@ function render() {
   for (const [, ty, o] of L) {
     if (ty === 0) {
       drawTower(ctx, o.type, o.x, o.y, { lv: o.lv, br: o.br, t: o.t, ang: o.ang, fire: o.fire });
+      if (o.scorch > 0) { ctx.fillStyle = 'rgba(25,14,8,.4)'; ell(ctx, o.x, o.y - 22, 24, 30); ctx.fill(); drawGlow(ctx, o.x + Math.sin(tm * 9 + o.x) * 6, o.y - 14, 18, 'rgba(255,110,30,1)', .45 + .2 * Math.sin(tm * 13 + o.y)); }
       if (o.mr) { ctx.textAlign = 'center'; ctx.font = "800 13px 'Alegreya Sans',sans-serif"; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.strokeText('★' + o.mr, o.x, o.y + 20); ctx.fillStyle = '#ffd85a'; ctx.fillText('★' + o.mr, o.x, o.y + 20); ctx.textAlign = 'left'; }
       if (o.haste > 1) drawGlow(ctx, o.x - 16, o.y - 4, 6, 'rgba(255,220,120,1)', .5 + .3 * Math.sin(tm * 4 + o.x));
       if (o === G.sel) { ctx.strokeStyle = 'rgba(255,225,140,.9)'; ctx.lineWidth = 2; ell(ctx, o.x, o.y + 2, 27, 11); ctx.stroke(); }
@@ -139,7 +148,7 @@ function render() {
     const w = 360, x = W / 2, y = 22;
     ctx.fillStyle = 'rgba(0,0,0,.7)'; rrect(ctx, x - w / 2 - 4, y - 4, w + 8, 16, 5); ctx.fill();
     ctx.fillStyle = lg(ctx, x - w / 2, 0, x + w / 2, 0, ['#a01e12', '#e0503a']); ctx.fillRect(x - w / 2, y, w * boss.hp / boss.maxHp, 8);
-    ctx.font = "800 15px Cinzel,Georgia,serif"; ctx.fillStyle = '#ffe2c8'; ctx.strokeStyle = '#000'; ctx.lineWidth = 3; ctx.strokeText(boss.def.name, x, y + 30); ctx.fillText(boss.def.name, x, y + 30);
+    ctx.font = "800 15px Cinzel,Georgia,serif"; ctx.fillStyle = '#ffe2c8'; ctx.strokeStyle = '#000'; ctx.lineWidth = 3; const bn = boss.def.name + (boss.elite ? ' · ' + ELITE[boss.type].tag : ''); ctx.strokeText(bn, x, y + 30); ctx.fillText(bn, x, y + 30);
   }
   // wave banner
   if (G.banner && !G.demo) {
@@ -194,11 +203,14 @@ function iconTower(c, type, lv = 0, br = null) {
   const s = Math.min(h / (th + 12), w / 62); g.setTransform(s, 0, 0, s, w / 2, h - 7 * s);
   drawTower(g, type, 0, 0, { lv, br, t: 1, ang: -.5 });
 }
+// icon framing for the wide beasts: [height, width, x, y]
+const IBOX = { drake: [58, 170, 8, 50], shelob: [48, 125, -4, 0] };
 function iconEnemy(c, ty) {
   const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height);
-  const h = EH[ty] || 30, def = EN[ty], s = c.height / (h + (def.flying ? 6 : 10)) * .95;
+  const box = IBOX[ty], h = box ? box[0] : EH[ty] || 30, def = EN[ty];
+  const s = Math.min(c.height / (h + (def.flying ? 6 : 10)) * .95, box ? c.width / box[1] : 99);
   g.setTransform(s, 0, 0, s, c.width / 2, c.height - 3 * s);
-  drawEnemy(g, { type: ty, def, x: def.flying ? -2 : 0, y: def.flying ? (def.boss ? 52 : (ty === 'crow' ? 28 : 40)) : 0, face: 1, t: 1, stun: 0 }, 1);
+  drawEnemy(g, { type: ty, def, x: box ? box[2] : def.flying ? -2 : 0, y: box ? box[3] : def.flying ? (def.boss ? 52 : (ty === 'crow' ? 28 : 40)) : 0, face: 1, t: 1, stun: 0 }, 1);
 }
 function iconSpell(c, id) {
   const g = c.getContext('2d'); g.setTransform(c.width / 44, 0, 0, c.width / 44, 0, 0);
@@ -307,10 +319,10 @@ function ui(dt) {
     if (!done) { const types = [...new Set(G.waves[G.wave].groups.map(g => g.ty))]; for (const ty of types) { const c = document.createElement('canvas'); c.width = c.height = 44; c.title = EN[ty].name; iconEnemy(c, ty); pv.appendChild(c); } }
   }
 }
-function toast(ty) {
+function toast(ty, elite) {
   const d = EN[ty], el = document.createElement('div'); el.className = 'tst';
   const c = document.createElement('canvas'); c.width = c.height = 80; iconEnemy(c, ty);
-  const tx = document.createElement('div'); tx.innerHTML = `<b>${d.boss ? 'Beware: ' : 'New foe: '}${d.name}</b><span>${d.info}</span>`;
+  const tx = document.createElement('div'); tx.innerHTML = elite ? `<b>${d.name} returns: ${ELITE[ty].tag}</b><span>${ELITE[ty].info}</span>` : `<b>${d.boss ? 'Beware: ' : 'New foe: '}${d.name}</b><span>${d.info}</span>`;
   el.append(c, tx); pushToast(el, 5200);
 }
 function toastMsg(s) { const el = document.createElement('div'); el.className = 'tst'; el.innerHTML = `<span></span>`; el.firstChild.textContent = s; pushToast(el, 2200); }
@@ -496,8 +508,9 @@ function snapBattle() {
   return {
     mi: G.mi, h: G.heroic, mode: G.modeN, gold: G.gold, lives: G.lives, max: G.maxLives, wave: G.wave, nextT: G.nextT, kills: G.kills, built: G.built, cd: { ...G.cd }, seen: { ...G.seen },
     towers: G.towers.map(t => ({ type: t.type, x: t.x, y: t.y, lv: t.lv, br: t.br, mr: t.mr || 0, spent: t.spent, mode: t.mode, rally: t.rally || null })),
-    enemies: G.enemies.filter(e => !e.dead).map(e => ({ ty: e.type, pi: e.pi, d: e.d, hp: e.hp, max: e.maxHp, off: e.off, sm: e.sm })),
-    spawns: G.spawns.map(q => ({ at: q.at - G.time, ty: q.ty, pi: q.pi, hp: q.hp, sm: q.sm })),
+    enemies: G.enemies.filter(e => !e.dead).map(e => ({ ty: e.type, pi: e.pi, d: e.d, hp: e.hp, max: e.maxHp, off: e.off, sm: e.sm, el: e.elite || 0 })),
+    spawns: G.spawns.map(q => ({ at: q.at - G.time, ty: q.ty, pi: q.pi, hp: q.hp, sm: q.sm, el: q.el || 0 })),
+    lastHm: G.lastHm || 1,
   };
 }
 function storeBattle() { if (!G || G.demo || S.scene !== 'game') return; try { const b = snapBattle(); if (b) localStorage.setItem(BKEY, JSON.stringify(b)); } catch (e) { } }
@@ -506,7 +519,7 @@ function storedBattle() { try { const b = JSON.parse(localStorage.getItem(BKEY) 
 function restoreBattle(b) {
   newGame(b.mi, b.mode != null ? b.mode : (b.h ? 1 : 0)); S.scene = 'game'; S.paused = false; $('pause').textContent = '❚❚'; $('pause').classList.remove('on');
   Object.assign(G, { gold: b.gold, lives: b.lives, maxLives: b.max, wave: b.wave, nextT: b.nextT, kills: b.kills || 0, built: b.built || 0, seen: b.seen || {} });
-  Object.assign(G.cd, b.cd || {}); ensureWaves();
+  Object.assign(G.cd, b.cd || {}); ensureWaves(); G.lastHm = b.lastHm || 1;
   for (const o of b.towers) {
     if (!TW[o.type]) continue;
     const t = { id: ++G.uid, type: o.type, x: o.x, y: o.y, lv: o.lv, br: o.br, spent: o.spent, cd: .3, cd2: 1, ang: -.6, fire: 0, mode: o.mode || 'first', units: [], haste: 1, t: rnd(10) };
@@ -517,7 +530,7 @@ function restoreBattle(b) {
   recalcAuras();
   for (const o of b.enemies || []) {
     if (!EN[o.ty] || !G.paths[o.pi]) continue;
-    spawnEnemy(o.ty, o.pi, 1); const e = G.enemies[G.enemies.length - 1];
+    spawnEnemy(o.ty, o.pi, 1, o.sm, o.el); const e = G.enemies[G.enemies.length - 1];
     const q = posAt(G.paths[o.pi], o.d); Object.assign(e, { d: o.d, hp: o.hp, maxHp: o.max, off: o.off, sm: o.sm || 1, x: q.x - Math.sin(q.a) * o.off, y: q.y + Math.cos(q.a) * o.off });
   }
   G.spawns = (b.spawns || []).filter(q => EN[q.ty]).map(q => ({ ...q }));

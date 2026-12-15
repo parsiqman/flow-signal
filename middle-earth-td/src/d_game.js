@@ -1,7 +1,7 @@
 
 /* ================= state ================= */
 const GOALBOX = { shire: [0, 420, 140, 560], rohan: [1130, 0, 1280, 250], moria: [0, 560, 130, 720], pelennor: [0, 0, 132, 720] };
-const EH = { goblin: 26, orc: 32, uruk: 40, shaman: 32, warg: 32, crow: 42, troll: 66, nazgul: 74, witch: 104, mumak: 112, balrog: 122 };
+const EH = { spider: 16, harad: 32, gothmog: 64, shelob: 46, drake: 124, goblin: 26, orc: 32, uruk: 40, shaman: 32, warg: 32, crow: 42, troll: 66, nazgul: 74, witch: 104, mumak: 112, balrog: 122 };
 const cvs = $('cv'), ctx = cvs.getContext('2d');
 const S = { speed: 1, paused: false, mute: false, diff: 0, scene: 'menu' };
 let G = null;
@@ -107,7 +107,7 @@ function ring(x, y, r0, r1, T, col, w = 3) { G.fx.push({ k: 'ring', x, y, r0, r1
 function hurt(e, amt, type) {
   if (e.dead) return 0;
   let a = amt;
-  if (type === 'phys') a *= 1 - e.def.armor; else if (type === 'magic') a *= 1 - e.def.mres;
+  if (type === 'phys') a *= 1 - (e.armor != null ? e.armor : e.def.armor); else if (type === 'magic') a *= 1 - e.def.mres;
   e.hp -= a; e.flash = .08;
   if (e.hp <= 0) kill(e);
   return a;
@@ -123,10 +123,13 @@ function kill(e) {
   burst(e.x, e.y - (e.def.flying ? 30 : 8), e.def.boss ? 40 : 8, e.type === 'balrog' ? '#ff7a22' : '#3b3328', e.def.boss ? 160 : 60, { g: 160 });
   if (e.def.boss) { ring(e.x, e.y, 10, 160, .8, 'rgba(255,220,160,1)', 5); sfx('boom'); }
 }
-function spawnEnemy(ty, pi, hpMul, sm) {
+function spawnEnemy(ty, pi, hpMul, sm, el) {
   const def = EN[ty], p = G.paths[pi], q = posAt(p, 0);
-  const e = { id: ++G.uid, type: ty, def, pi, d: 0, off: def.boss ? 0 : rnd(-12, 12), x: q.x, y: q.y, hp: def.hp * hpMul, maxHp: def.hp * hpMul, face: Math.cos(q.a) < 0 ? -1 : 1, slow: 0, slowT: 0, stun: 0, burn: 0, burnT: 0, flash: 0, block: null, atk: rnd(.5, 1), t: rnd(10), swing: 0, dead: false, sm: sm || 1 };
+  const e = { id: ++G.uid, type: ty, def, pi, d: 0, off: def.boss ? 0 : rnd(-12, 12), x: q.x, y: q.y, hp: def.hp * hpMul, maxHp: def.hp * hpMul, face: Math.cos(q.a) < 0 ? -1 : 1, slow: 0, slowT: 0, stun: 0, burn: 0, burnT: 0, flash: 0, block: null, atk: rnd(.5, 1), t: rnd(10), swing: 0, dead: false, sm: sm || 1, elite: el || 0 };
+  if (e.elite && ty === 'mumak') e.armor = def.armor + .2;
+  if (e.elite && ty === 'balrog') e.immune = 1;
   G.enemies.push(e);
+  if (e.elite && !G.seen[ty + '*'] && !G.demo) { G.seen[ty + '*'] = 1; G.seen[ty] = 1; toast(ty, true); G.banner = { s: def.name + ' returns', sub: ELITE[ty].tag, t: 0, T: 3 }; sfx(ty === 'balrog' ? 'roar' : 'horn'); }
   if (!G.seen[ty] && !G.demo) { G.seen[ty] = 1; toast(ty); if (def.boss) { G.banner = { s: def.name, sub: 'has entered the field', t: 0, T: 3 }; sfx(ty === 'balrog' ? 'roar' : 'horn'); } }
 }
 function hurtUnit(u, amt) {
@@ -177,9 +180,10 @@ function updateUnits(dt) {
     if (u.life != null) { u.life -= dt; if (u.life <= 0) { u.gone = true; for (const e of G.enemies) if (e.block === u) e.block = null; burst(u.x, u.y - 8, 6, '#ccd', 40); continue; } }
     if (u.dead) {
       if (u.gone) continue;
-      u.resp -= dt; if (u.resp <= 0) { u.dead = false; u.hp = u.max; u.x = u.tw.x; u.y = u.tw.y + 4; }
+      u.resp -= dt; if (u.resp <= 0) { u.dead = false; u.web = 0; u.hp = u.max; u.x = u.tw.x; u.y = u.tw.y + 4; }
       continue;
     }
+    if (u.web > 0) { u.web -= dt; u.moving = false; continue; }
     if (u.hp < u.max && !u.tgt) u.hp = Math.min(u.max, u.hp + u.max * .04 * dt);
     const er = 62;
     if (u.tgt && (u.tgt.dead || d2(u.tgt.x, u.tgt.y, u.hx, u.hy) > (er + 30) ** 2)) { if (u.tgt.block === u) u.tgt.block = null; u.tgt = null; }
@@ -229,6 +233,7 @@ function updateRiders(dt) {
   for (const r of G.riders) {
     r.t += dt;
     const p = G.paths[r.pi];
+    if (r.web > 0) { r.web -= dt; continue; }
     if (r.enter > 0) { r.enter -= dt; const q = posAt(p, r.d); r.x = lerp(r.x, q.x, .25); r.y = lerp(r.y, q.y, .25); continue; }
     r.d -= 150 * dt;
     const q = posAt(p, r.d), tx = q.x - Math.sin(q.a) * r.off, ty = q.y + Math.cos(q.a) * r.off;
@@ -297,6 +302,7 @@ function recalcAuras() {
 function updateTowers(dt) {
   for (const t of G.towers) {
     t.t += dt; if (t.fire > 0) t.fire = Math.max(0, t.fire - dt * 2.5);
+    if (t.scorch > 0) { t.scorch -= dt; if (Math.random() < .3) part(t.x + rnd(-14, 14), t.y - rnd(10, 40), { vy: -rnd(20, 40), T: rnd(.5, 1), s: rnd(3, 5), col: 'rgba(60,55,50,.5)', grow: 1 }); continue; }
     const s = TS(t), dm = dmgMul(t.type);
     t.cd -= dt * t.haste;
     if (t.type === 'archer') {
@@ -423,9 +429,12 @@ function updateEnemies(dt) {
     if (e.slowT > 0) e.slowT -= dt; else e.slow = 0;
     if (e.def.heal) { e.ht = (e.ht || 2.5) - dt; if (e.ht <= 0) { e.ht = 3; let any = 0; for (const o of G.enemies) if (!o.dead && o !== e && o.hp < o.maxHp && d2(o.x, o.y, e.x, e.y) < 80 * 80) { o.hp = Math.min(o.maxHp, o.hp + o.maxHp * .12); any = 1; part(o.x, o.y - 20, { vy: -30, T: .6, s: 2.5, col: 'rgba(255,80,60,1)', glow: 1 }); } if (any) ring(e.x, e.y - 5, 5, 80, .5, 'rgba(255,90,60,1)', 2); } }
     if (e.def.boss && e.def.dmg) { // trample / burn soldiers nearby
-      for (const u of G.units) if (!u.dead && d2(u.x, u.y, e.x, e.y) < (e.def.r + 22) ** 2) hurtUnit(u, e.def.dmg * dt);
+      for (const u of G.units) if (!u.dead && d2(u.x, u.y, e.x, e.y) < (e.def.r + (e.immune ? 50 : 22)) ** 2) hurtUnit(u, e.def.dmg * dt);
       if (e.type === 'balrog' && Math.random() < .5) part(e.x + rnd(-30, 30), e.y - rnd(10, 90), { vy: -rnd(30, 70), vx: rnd(-10, 10), T: rnd(.4, .9), s: rnd(2, 5), col: 'rgba(255,120,30,1)', glow: 1 });
     }
+    if (e.rallyT > 0) e.rallyT -= dt;
+    if (e.immune) { e.slow = 0; e.stun = 0; e.frozen = 0; }
+    if (e.def.boss && !(e.stun > 0)) bossAbility(e, dt);
     if (e.stun > 0) { e.stun -= dt; continue; }
     if (e.block && (e.block.dead || e.block.gone)) e.block = null;
     if (e.block && !e.def.flying && Math.hypot(e.block.x - e.x, e.block.y - e.y) < e.def.r + 16) {
@@ -435,7 +444,7 @@ function updateEnemies(dt) {
       continue;
     }
     const p = G.paths[e.pi];
-    e.d += e.def.spd * (e.sm || 1) * (1 - e.slow) * dt;
+    e.d += e.def.spd * (e.sm || 1) * (1 - e.slow) * (e.rallyT > 0 ? 1.25 : 1) * dt;
     if (e.d >= p.len) {
       e.dead = true; e.leaked = true;
       if (!G.demo) { G.lives -= e.def.lives; sfx('hurt'); G.shake = .3; txt(e.x, e.y - 30, '-' + e.def.lives, '#ff7a64', true); }
@@ -456,19 +465,20 @@ function callWave() {
   if (G.wave > 0 && G.nextT != null) { const b = Math.round(G.nextT * 1.5); if (b > 0) { G.gold += b; txt(W / 2, 120, 'Early call +' + b, '#ffd85a', true); } }
   const w = G.waves[G.wave]; G.wave++;
   const hm = w.hp * (G.heroic ? 1.4 : 1);
-  for (const g of w.groups) for (let k = 0; k < g.c; k++) G.spawns.push({ at: G.time + g.delay + k * g.gap, ty: g.ty, pi: g.pi, hp: EN[g.ty].boss ? 1 + (hm - 1) * (G.endless ? .6 : .35) : hm, sm: w.sm || 1 });
+  for (const g of w.groups) for (let k = 0; k < g.c; k++) G.spawns.push({ at: G.time + g.delay + k * g.gap, ty: g.ty, pi: g.pi, hp: EN[g.ty].boss ? 1 + (hm - 1) * (G.endless ? .6 : .35) : hm, sm: w.sm || 1, el: g.el || 0 });
+  G.lastHm = hm;
   ensureWaves();
   G.nextT = null;
   if (!G.demo) {
     let inc = 0; for (const t of G.towers) if (t.type === 'farm') { const v = farmInc(t); inc += v; txt(t.x, t.y - 40, '+' + v, '#ffd85a'); }
     const aid = G.wave > 1 ? 15 + 4 * G.wave : 0;
     G.gold += inc + aid;
-    G.banner = { s: 'Wave ' + G.wave, sub: !G.endless && G.wave === G.waves.length ? 'The final assault' : G.endless && G.wave % 10 === 0 ? 'The darkness deepens' : (inc + aid ? 'The Free Peoples send ' + (inc + aid) + ' gold' : ''), t: 0, T: 2.2 };
+    G.banner = { s: 'Wave ' + G.wave, sub: !G.endless && G.wave === G.waves.length ? 'The final assault' : G.endless && G.wave % 10 === 0 ? (BOSSLINE[(w.groups.find(g => EN[g.ty].boss) || {}).ty] || 'The darkness deepens') : (inc + aid ? 'The Free Peoples send ' + (inc + aid) + ' gold' : ''), t: 0, T: 2.2 };
     sfx('horn'); uiDirty = true;
   }
 }
 function updateWaves(dt) {
-  for (const s of G.spawns) if (s.at <= G.time) { spawnEnemy(s.ty, s.pi, s.hp, s.sm); s.done = 1; }
+  for (const s of G.spawns) if (s.at <= G.time) { spawnEnemy(s.ty, s.pi, s.hp, s.sm, s.el); s.done = 1; }
   if (G.spawns.length) G.spawns = G.spawns.filter(s => !s.done);
   if (G.wave > 0 && G.wave < G.waves.length && !G.spawns.length) {
     if (G.nextT == null) G.nextT = G.enemies.length ? 30 : 15;
@@ -499,6 +509,52 @@ function cast(id, x, y) {
 }
 
 /* ================= fx update ================= */
+/* ================= boss abilities ================= */
+function summon(ty, e, back) {
+  spawnEnemy(ty, e.pi, G.lastHm || 1, e.sm); const s = G.enemies[G.enemies.length - 1];
+  s.d = Math.max(0, e.d - back); const q = posAt(G.paths[e.pi], s.d); s.x = q.x - Math.sin(q.a) * s.off; s.y = q.y + Math.cos(q.a) * s.off;
+  burst(s.x, s.y - 6, 5, 'rgba(60,50,40,.8)', 50);
+}
+function pin(x, y, r, secs, kind) {
+  let any = 0;
+  for (const u of G.units) if (!u.dead && d2(u.x, u.y, x, y) < r * r) { u.web = secs; u.webK = kind; any = 1; if (u.tgt) { if (u.tgt.block === u) u.tgt.block = null; u.tgt = null; } }
+  for (const rd of G.riders) if (d2(rd.x, rd.y, x, y) < r * r) { rd.web = secs; rd.webK = kind; any = 1; }
+  return any;
+}
+function bossAbility(e, dt) {
+  const ty = e.type, el = e.elite || 0;
+  if (ty === 'gothmog') {
+    for (const o of G.enemies) if (o !== e && !o.def.boss && d2(o.x, o.y, e.x, e.y) < 140 * 140) o.rallyT = .3;
+    e.sumT = (e.sumT == null ? 3 : e.sumT) - dt;
+    if (e.sumT <= 0) {
+      e.sumT = el ? 5 : 8;
+      for (let i = 0; i < (el ? 4 : 5); i++) summon(el ? 'uruk' : 'orc', e, rnd(10, 45));
+      ring(e.x, e.y, 10, 90, .5, 'rgba(160,220,120,1)', 3); txt(e.x, e.y - 72, el ? 'Uruk-hai!' : 'To war!', '#c8ff9a'); sfx('horn');
+    }
+  } else if (ty === 'shelob') {
+    e.webT = (e.webT == null ? 2 : e.webT) - dt;
+    if (e.webT <= 0) { e.webT = el ? 3.5 : 5; if (pin(e.x, e.y, 130, 2.5, 'web')) { ring(e.x, e.y, 10, 130, .5, 'rgba(240,240,240,1)', 2); sfx('frost'); } }
+    if (e.brood == null) e.brood = 1;
+    while (e.hp / e.maxHp < e.brood - .2 && e.brood > .25) { e.brood -= .2; for (let i = 0; i < (el ? 10 : 6); i++) summon('spider', e, rnd(-25, 30)); burst(e.x, e.y - 20, 14, '#2a2620', 90); }
+  } else if (ty === 'drake') {
+    if (e.breath > 0) e.breath -= dt;
+    e.fireT = (e.fireT == null ? 2.5 : e.fireT) - dt;
+    if (e.fireT <= 0) {
+      let best = null, bd = 220 * 220;
+      for (const t of G.towers) { const dd = d2(t.x, t.y, e.x, e.y); if (dd < bd) { bd = dd; best = t; } }
+      if (!best) { e.fireT = .5; return; }
+      const R = el ? 95 : 70; e.fireT = el ? 4 : 6; e.breath = .7; e.face = best.x < e.x ? -1 : 1;
+      for (const t of G.towers) if (d2(t.x, t.y, best.x, best.y) < R * R) t.scorch = 4;
+      const mx = e.x + e.face * 68, my = e.y - 80;
+      for (let i = 0; i < 36; i++) { const k = Math.random(); part(lerp(mx, best.x, k), lerp(my, best.y - 20, k), { vx: rnd(-30, 30), vy: rnd(-40, 0), T: rnd(.4, .9), s: rnd(3, 6), col: 'rgba(255,120,30,1)', glow: 1 }); }
+      ring(best.x, best.y, 10, R, .5, 'rgba(255,140,50,1)', 4); sfx('boom');
+    }
+  } else if (ty === 'witch' && el) {
+    e.fearT = (e.fearT == null ? 3 : e.fearT) - dt;
+    if (e.fearT <= 0) { e.fearT = 6; if (pin(e.x, e.y, 170, 2, 'fear')) { ring(e.x, e.y - 40, 10, 170, .7, 'rgba(120,170,120,1)', 3); sfx('eagle'); } }
+  }
+}
+
 function updateFx(dt) {
   for (const p of G.parts) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += p.g * dt; p.vx *= .98; }
   G.parts = G.parts.filter(p => p.t < p.T);
