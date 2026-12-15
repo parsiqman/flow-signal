@@ -164,7 +164,7 @@ h1,h2,h3,.cz{font-family:Cinzel,Georgia,serif;font-weight:800;margin:0;line-heig
     <h2>How to play</h2>
     <div class="help" style="margin-top:14px">
       <p><b>Build.</b> Pick a defence in the bar at the bottom (or press 1–7), then click open ground beside the road. Red means you can't build there.</p>
-      <p><b>Upgrade.</b> Click a defence to see its stats; close the card with ✕, Esc or a right-click. The build bar is always there. Three levels, then a choice between two legendary forms. Selling returns most of the gold spent.</p>
+      <p><b>Upgrade.</b> Click a defence to see its stats; close the card with ✕, Esc or a right-click. The build bar is always there. Three levels, then a choice between two legendary forms, then endless Mastery ranks (★) for when you run out of room to build. Selling returns most of the gold spent.</p>
       <p><b>Soldiers and riders.</b> Barracks send Gondor soldiers to block the road; Stables loose Rohirrim who charge back along it, trampling foes. Use “Move rally point” to choose where they stand.</p>
       <p><b>Armour.</b> Uruk-hai and trolls shrug off arrows and stones: use wizards. Shamans resist magic: use steel. Fliers ignore soldiers, catapults and Ents.</p>
       <p><b>Waves.</b> Sound the horn to send the next wave early for bonus gold. You can call waves while the last one is still marching.</p>
@@ -1099,8 +1099,18 @@ function newGame(mi, mode, demo) {
 function ensureWaves() { if (G.endless) while (G.waves.length < G.wave + 2) G.waves.push(endlessWave(G.m, G.waves.length + 1)); }
 
 /* ================= stats ================= */
-const TS = t => { const d = TW[t.type]; return t.br != null ? d.br[t.br] : d.lv[t.lv]; };
-const NS = t => { const d = TW[t.type]; return t.br == null && t.lv < 2 ? d.lv[t.lv + 1] : null; };
+// Mastery: after a legendary upgrade, endless ranks of +20% power (and a little range, blast and slow)
+function mastered(b, r) {
+  if (!r) return b; const k = 1 + .2 * r, o = { ...b };
+  for (const f of ['dmg', 'hurl', 'burn', 'ranged', 'hp', 'inc']) if (o[f]) o[f] *= k;
+  for (const f of ['range', 'hrange']) if (o[f]) o[f] = Math.round(o[f] * (1 + Math.min(.3, .03 * r)));
+  if (o.splash) o.splash *= 1 + Math.min(.3, .03 * r);
+  if (o.slow) o.slow = Math.min(.6, o.slow + .02 * r);
+  return o;
+}
+const masterCost = t => Math.round(TW[t.type].br[t.br].cost * .6 * Math.pow(1.45, t.mr || 0) / 5) * 5;
+const TS = t => { const d = TW[t.type]; if (t.br == null) return d.lv[t.lv]; const r = t.mr || 0; if (!t._ms || t._ms.r !== r || t._ms.b !== t.br) t._ms = { r, b: t.br, s: mastered(d.br[t.br], r) }; return t._ms.s; };
+const NS = t => { const d = TW[t.type]; if (t.br == null) return t.lv < 2 ? d.lv[t.lv + 1] : null; return { ...mastered(d.br[t.br], (t.mr || 0) + 1), cost: masterCost(t) }; };
 function dmgMul(type) {
   if (type === 'archer') return 1 + .12 * CU('bow');
   if (type === 'catapult') return 1 + .12 * CU('craft');
@@ -1338,7 +1348,7 @@ function placeTower(type, x, y) {
 function upgrade(t, b) {
   const d = TW[t.type]; let cost;
   if (b != null) { if (t.lv < 2 || t.br != null) return; cost = d.br[b].cost; if (G.gold < cost) return; t.br = b; }
-  else { const n = NS(t); if (!n) return; cost = n.cost; if (G.gold < cost) return; t.lv++; }
+  else { const n = NS(t); if (!n) return; cost = n.cost; if (G.gold < cost) return; if (t.br != null) t.mr = (t.mr || 0) + 1; else t.lv++; }
   G.gold -= cost; t.spent += cost;
   if (t.type === 'barracks') syncUnits(t);
   ring(t.x, t.y - 10, 8, 46, .6, 'rgba(255,215,110,1)', 3);
@@ -1654,6 +1664,7 @@ function render() {
   for (const [, ty, o] of L) {
     if (ty === 0) {
       drawTower(ctx, o.type, o.x, o.y, { lv: o.lv, br: o.br, t: o.t, ang: o.ang, fire: o.fire });
+      if (o.mr) { ctx.textAlign = 'center'; ctx.font = "800 13px 'Alegreya Sans',sans-serif"; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.strokeText('★' + o.mr, o.x, o.y + 20); ctx.fillStyle = '#ffd85a'; ctx.fillText('★' + o.mr, o.x, o.y + 20); ctx.textAlign = 'left'; }
       if (o.haste > 1) drawGlow(ctx, o.x - 16, o.y - 4, 6, 'rgba(255,220,120,1)', .5 + .3 * Math.sin(tm * 4 + o.x));
       if (o === G.sel) { ctx.strokeStyle = 'rgba(255,225,140,.9)'; ctx.lineWidth = 2; ell(ctx, o.x, o.y + 2, 27, 11); ctx.stroke(); }
     } else if (ty === 1) drawFoe(o, tm);
@@ -1867,14 +1878,14 @@ function renderInfo() {
   const d = TW[sel.type], s = TS(sel), n = NS(sel), L = sel.br != null ? 4 : sel.lv + 1;
   const name = sel.br != null ? d.br[sel.br].name : d.name;
   let act = '';
-  if (n) act += `<button class="btn gold" id="iup" ${G.gold < n.cost ? 'disabled' : ''}>Upgrade · ${n.cost}g</button>`;
+  if (n) act += `<button class="btn gold" id="iup" ${G.gold < n.cost ? 'disabled' : ''} title="${sel.br != null ? 'Mastery: +20% power per rank, plus a little range' : ''}">${sel.br != null ? 'Master ★' + ((sel.mr || 0) + 1) : 'Upgrade'} · ${n.cost}g</button>`;
   else if (sel.br == null) act += '';
   else act += `<span style="color:var(--dim);font-size:13.5px;text-align:center">Legendary</span>`;
   if (sel.rally) act += `<button class="btn dark" id="irally">Move rally point</button>`;
   act += `<button class="btn red" id="isell">Sell · +${Math.floor(sel.spent * .7)}g</button>`;
   const brs = (sel.br == null && sel.lv === 2) ? `<div class="brs">${d.br.map((b, i) => `<button class="br" data-b="${i}" ${G.gold < b.cost ? 'disabled' : ''}><b>${b.name}</b><span>${b.desc}</span><i>${b.cost}g</i></button>`).join('')}</div>` : '';
   const tg = ['archer', 'catapult', 'wizard'].includes(sel.type) ? `<div class="tg">${['first', 'last', 'strong', 'close'].map(m => `<button data-m="${m}" class="${sel.mode === m ? 'on' : ''}">${m[0].toUpperCase() + m.slice(1)}</button>`).join('')}</div>` : '';
-  el.innerHTML = `<div class="ipanel"><div style="display:flex;gap:10px;align-items:center"><canvas id="itw" width="96" height="96" style="width:48px;height:48px"></canvas><div><h3>${name}</h3><div class="pips">${[0, 1, 2, 3].map(i => `<span class="${i < L ? 'on' : ''}"></span>`).join('')}</div></div></div><p>${sel.br != null ? d.br[sel.br].desc : d.desc}</p>${tg}</div>
+  el.innerHTML = `<div class="ipanel"><div style="display:flex;gap:10px;align-items:center"><canvas id="itw" width="96" height="96" style="width:48px;height:48px"></canvas><div><h3>${name}${sel.mr ? ' <span style="color:#ffd85a">★' + sel.mr + '</span>' : ''}</h3><div class="pips">${[0, 1, 2, 3].map(i => `<span class="${i < L ? 'on' : ''}"></span>`).join('')}</div></div></div><p>${sel.br != null ? d.br[sel.br].desc + ' Master it again and again for more power.' : d.desc}</p>${tg}</div>
   <div class="ipanel"><div class="sts">${statRows(sel)}</div></div>${brs}<div class="act">${act}</div><button class="x" id="ix" title="Close (Esc)">✕</button>`;
   $('ix').onclick = () => { G.sel = null; G.mode = null; uiDirty = true; };
   iconTower($('itw'), sel.type, sel.lv, sel.br);
@@ -1888,7 +1899,7 @@ let lastKey = '', lastPv = -1;
 function infoKey() {
   const t = G.sel; if (!t) return 'none'; if (!isTw(t)) return 'e' + t.id;
   const n = NS(t), d = TW[t.type];
-  return [t.id, t.lv, t.br, t.mode, n && G.gold >= n.cost, t.lv === 2 && t.br == null ? d.br.map(b => G.gold >= b.cost).join() : ''].join('|');
+  return [t.id, t.lv, t.br, t.mr, t.mode, n && G.gold >= n.cost, t.lv === 2 && t.br == null ? d.br.map(b => G.gold >= b.cost).join() : ''].join('|');
 }
 function ui(dt) {
   if (!G) return;
@@ -2095,7 +2106,7 @@ function snapBattle() {
   if (!G || G.demo || G.over || S.scene !== 'game') return null;
   return {
     mi: G.mi, h: G.heroic, mode: G.modeN, gold: G.gold, lives: G.lives, max: G.maxLives, wave: G.wave, nextT: G.nextT, kills: G.kills, built: G.built, cd: { ...G.cd }, seen: { ...G.seen },
-    towers: G.towers.map(t => ({ type: t.type, x: t.x, y: t.y, lv: t.lv, br: t.br, spent: t.spent, mode: t.mode, rally: t.rally || null })),
+    towers: G.towers.map(t => ({ type: t.type, x: t.x, y: t.y, lv: t.lv, br: t.br, mr: t.mr || 0, spent: t.spent, mode: t.mode, rally: t.rally || null })),
     enemies: G.enemies.filter(e => !e.dead).map(e => ({ ty: e.type, pi: e.pi, d: e.d, hp: e.hp, max: e.maxHp, off: e.off, sm: e.sm })),
     spawns: G.spawns.map(q => ({ at: q.at - G.time, ty: q.ty, pi: q.pi, hp: q.hp, sm: q.sm })),
   };
@@ -2111,6 +2122,7 @@ function restoreBattle(b) {
     if (!TW[o.type]) continue;
     const t = { id: ++G.uid, type: o.type, x: o.x, y: o.y, lv: o.lv, br: o.br, spent: o.spent, cd: .3, cd2: 1, ang: -.6, fire: 0, mode: o.mode || 'first', units: [], haste: 1, t: rnd(10) };
     if (o.rally) t.rally = o.rally;
+    t.mr = o.mr || 0;
     G.towers.push(t); if (t.type === 'barracks') { syncUnits(t); for (const u of t.units) { u.x = u.hx; u.y = u.hy; } }
   }
   recalcAuras();

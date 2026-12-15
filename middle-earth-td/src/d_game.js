@@ -25,8 +25,18 @@ function newGame(mi, mode, demo) {
 function ensureWaves() { if (G.endless) while (G.waves.length < G.wave + 2) G.waves.push(endlessWave(G.m, G.waves.length + 1)); }
 
 /* ================= stats ================= */
-const TS = t => { const d = TW[t.type]; return t.br != null ? d.br[t.br] : d.lv[t.lv]; };
-const NS = t => { const d = TW[t.type]; return t.br == null && t.lv < 2 ? d.lv[t.lv + 1] : null; };
+// Mastery: after a legendary upgrade, endless ranks of +20% power (and a little range, blast and slow)
+function mastered(b, r) {
+  if (!r) return b; const k = 1 + .2 * r, o = { ...b };
+  for (const f of ['dmg', 'hurl', 'burn', 'ranged', 'hp', 'inc']) if (o[f]) o[f] *= k;
+  for (const f of ['range', 'hrange']) if (o[f]) o[f] = Math.round(o[f] * (1 + Math.min(.3, .03 * r)));
+  if (o.splash) o.splash *= 1 + Math.min(.3, .03 * r);
+  if (o.slow) o.slow = Math.min(.6, o.slow + .02 * r);
+  return o;
+}
+const masterCost = t => Math.round(TW[t.type].br[t.br].cost * .6 * Math.pow(1.45, t.mr || 0) / 5) * 5;
+const TS = t => { const d = TW[t.type]; if (t.br == null) return d.lv[t.lv]; const r = t.mr || 0; if (!t._ms || t._ms.r !== r || t._ms.b !== t.br) t._ms = { r, b: t.br, s: mastered(d.br[t.br], r) }; return t._ms.s; };
+const NS = t => { const d = TW[t.type]; if (t.br == null) return t.lv < 2 ? d.lv[t.lv + 1] : null; return { ...mastered(d.br[t.br], (t.mr || 0) + 1), cost: masterCost(t) }; };
 function dmgMul(type) {
   if (type === 'archer') return 1 + .12 * CU('bow');
   if (type === 'catapult') return 1 + .12 * CU('craft');
@@ -264,7 +274,7 @@ function placeTower(type, x, y) {
 function upgrade(t, b) {
   const d = TW[t.type]; let cost;
   if (b != null) { if (t.lv < 2 || t.br != null) return; cost = d.br[b].cost; if (G.gold < cost) return; t.br = b; }
-  else { const n = NS(t); if (!n) return; cost = n.cost; if (G.gold < cost) return; t.lv++; }
+  else { const n = NS(t); if (!n) return; cost = n.cost; if (G.gold < cost) return; if (t.br != null) t.mr = (t.mr || 0) + 1; else t.lv++; }
   G.gold -= cost; t.spent += cost;
   if (t.type === 'barracks') syncUnits(t);
   ring(t.x, t.y - 10, 8, 46, .6, 'rgba(255,215,110,1)', 3);
