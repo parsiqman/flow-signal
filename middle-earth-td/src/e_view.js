@@ -233,14 +233,14 @@ function resize() {
 function buildDock() {
   $('build').innerHTML = TORDER.map(k => `<button class="card" id="c-${k}" data-t="${k}" title="${TW[k].name}: ${TW[k].desc}"><kbd>${TW[k].key}</kbd><canvas width="144" height="124"></canvas><b>${TW[k].name}</b><i>${TW[k].lv[0].cost}</i></button>`).join('');
   for (const k of TORDER) iconTower($('c-' + k).querySelector('canvas'), k);
-  $('build').onclick = ev => { const b = ev.target.closest('.card'); if (b) pickBuild(b.dataset.t); };
+  $('build').onclick = ev => { if (performance.now() < noClickUntil) return; const b = ev.target.closest('.card'); if (b) pickBuild(b.dataset.t); };
   for (const id of ['eagles', 'rangers', 'light']) { const b = $('sp-' + id); iconSpell(b.querySelector('canvas'), id); b.onclick = () => pickSpell(id); }
 }
 function pickBuild(k) {
   if (S.scene !== 'game' || G.over) return;
   G.ghost = null; if (lastPT !== 'mouse') G.hover = false;
   if (G.mode === 'build' && G.build === k) { G.mode = null; G.build = null; }
-  else if (G.gold >= TW[k].lv[0].cost) { G.mode = 'build'; G.build = k; G.sel = null; }
+  else if (G.gold >= TW[k].lv[0].cost) { G.mode = 'build'; G.build = k; G.sel = null; if (lastPT !== 'mouse' && !S.tipBuild) { S.tipBuild = 1; toastMsg('Tap the map where it should go, or drag the card straight onto the map'); } }
   else toastMsg('Not enough gold for ' + TW[k].name);
   uiDirty = true;
 }
@@ -335,7 +335,11 @@ function toLocal(ev) { const r = cvs.getBoundingClientRect(); return [(ev.client
 let lastPT = 'mouse';
 addEventListener('pointerdown', ev => { lastPT = ev.pointerType || 'mouse'; }, true);
 const cssToLocal = px => px * W / cvs.getBoundingClientRect().width; // so touch slop stays finger-sized however small the map is
-cvs.addEventListener('pointermove', ev => { if (!G) return; [G.mx, G.my] = toLocal(ev); G.hover = true; if (G.ghost && ev.pointerType !== 'mouse' && ev.buttons) G.ghost = { x: G.mx, y: G.my }; });
+cvs.addEventListener('pointermove', ev => {
+  if (!G) return; const [x, y] = toLocal(ev);
+  if (ev.pointerType !== 'mouse' && G.mode === 'build') { if (G.ghost && ev.buttons) setGhost(x, y); return; } // slide a preview around with a finger
+  G.mx = x; G.my = y; G.hover = true;
+});
 cvs.addEventListener('pointerleave', ev => { if (G && ev.pointerType === 'mouse') G.hover = false; });
 cvs.addEventListener('contextmenu', ev => { ev.preventDefault(); cancelMode(); });
 cvs.addEventListener('pointerdown', ev => {
@@ -345,16 +349,14 @@ cvs.addEventListener('pointerdown', ev => {
   let [x, y] = toLocal(ev); G.mx = x; G.my = y; G.hover = true;
   const touch = ev.pointerType !== 'mouse', pad = touch ? cssToLocal(14) : 0;
   if (G.mode === 'build') {
-    const hit = towerAt(x, y, pad && !G.ghost ? pad : 0); if (hit && (!G.ghost || towerAt(x, y))) { G.mode = null; G.build = null; G.ghost = null; G.sel = hit; uiDirty = true; return; }
-    if (touch) { // first tap shows where it would go, a second tap on the same spot builds
-      const g = G.ghost;
-      if (!g || Math.hypot(x - g.x, y - g.y) > cssToLocal(30)) { G.ghost = { x, y }; if (!S.tipBuild) { S.tipBuild = 1; toastMsg('Tap the same spot again to build there'); } return; }
-      x = G.mx = g.x; y = G.my = g.y; G.ghost = null;
-    }
+    const g = G.ghost;
+    if (touch && g && Math.hypot(x - g.x, y - g.y) <= cssToLocal(26)) { buildAtGhost(); return; } // tapping the preview builds it
+    const hit = towerAt(x, y); if (hit) { G.mode = null; G.build = null; G.ghost = null; G.sel = hit; uiDirty = true; return; }
+    if (touch) { setGhost(x, y); return; } // a tap shows where it would go (nudged to the nearest free spot); ✓ or a second tap builds
     const why = canPlace(G.build, x, y);
     if (why) { toastMsg(why); return; }
-    const t = placeTower(G.build, x, y);
-    if (G.gold < TW[G.build].lv[0].cost || ev.pointerType === 'touch') { G.mode = null; G.build = null; G.sel = t; }
+    placeTower(G.build, x, y);
+    if (G.gold < TW[G.build].lv[0].cost) { G.mode = null; G.build = null; }
     uiDirty = true; return;
   }
   if (G.mode === 'spell') { if (cast(G.spell, x, y)) { G.mode = null; uiDirty = true; } return; }
@@ -372,6 +374,69 @@ cvs.addEventListener('pointerdown', ev => {
   for (const e of G.enemies) { const h = EH[e.type] || 30, cy = e.def.flying ? e.y - h * .6 : e.y - h * .45, dd = d2(e.x, cy, x, y); if (dd < (e.def.r + 14 + pad) ** 2 && dd < bd) { bd = dd; best = e; } }
   G.sel = best; uiDirty = true;
 });
+/* ---- easy building on touch: snap to a free spot, confirm button, drag from the bar ---- */
+let noClickUntil = 0, drag = null, ghostKey = '';
+function snapSpot(type, x, y, R) {
+  if (!canPlace(type, x, y)) return { x, y };
+  for (let r = 5; r <= R; r += 5) {
+    let best = null, bd = 1e9;
+    for (let k = 0, n = Math.max(10, Math.round(r / 3)); k < n; k++) {
+      const a = k / n * TAU, px = x + Math.cos(a) * r, py = y + Math.sin(a) * r;
+      if (!canPlace(type, px, py)) { const d = Math.abs(py - y) * .9 + Math.abs(px - x); if (d < bd) { bd = d; best = { x: px, y: py }; } }
+    }
+    if (best) return best;
+  }
+  return { x, y };
+}
+function setGhost(x, y) {
+  const s = snapSpot(G.build, x, y, Math.max(45, cssToLocal(34)));
+  G.ghost = s; G.mx = s.x; G.my = s.y; G.hover = true;
+}
+function buildAtGhost() {
+  const g = G.ghost, k = G.build; if (!g || !k) return false;
+  const why = canPlace(k, g.x, g.y); if (why) { toastMsg(why); return false; }
+  if (G.gold < TW[k].lv[0].cost) { toastMsg('Not enough gold for ' + TW[k].name); return false; }
+  placeTower(k, g.x, g.y); G.ghost = null; if (lastPT !== 'mouse') G.hover = false;
+  if (G.gold < TW[k].lv[0].cost) { G.mode = null; G.build = null; }
+  uiDirty = true; return true;
+}
+function ghostUI() { // the ✓ / ✕ buttons that float above a touch preview
+  const el = $('gbtn'), g = G && G.ghost;
+  if (!g || G.mode !== 'build' || drag || S.scene !== 'game') { if (ghostKey) { el.style.display = 'none'; ghostKey = ''; } return; }
+  const cw = cvs.clientWidth, ch = cvs.clientHeight, ok = !canPlace(G.build, g.x, g.y) && G.gold >= TW[G.build].lv[0].cost;
+  const key = [g.x, g.y, cw, ok, G.build].join();
+  if (key === ghostKey) return; ghostKey = key;
+  el.style.display = 'flex';
+  el.innerHTML = `<button class="ok"${ok ? '' : ' disabled'}>✓ Build · ${TW[G.build].lv[0].cost}</button><button class="no" aria-label="Cancel">✕</button>`;
+  const px = g.x / W * cw, py = g.y / H * ch, top = py - 70 / H * ch - 52;
+  el.style.left = clamp(px, 90, cw - 70) + 'px'; el.style.top = (top < 4 ? py + 16 : top) + 'px';
+  el.querySelector('.ok').onclick = () => buildAtGhost();
+  el.querySelector('.no').onclick = () => { G.ghost = null; G.hover = false; G.mode = null; G.build = null; uiDirty = true; };
+}
+$('build').addEventListener('pointerdown', ev => {
+  const b = ev.target.closest('.card'); if (!b || !G || S.scene !== 'game' || G.over || G.demo) return;
+  drag = { k: b.dataset.t, x0: ev.clientX, y0: ev.clientY, on: false, id: ev.pointerId, touch: ev.pointerType !== 'mouse' };
+});
+addEventListener('pointermove', ev => {
+  if (!drag || ev.pointerId !== drag.id) return;
+  if (!drag.on) {
+    if (Math.hypot(ev.clientX - drag.x0, ev.clientY - drag.y0) < 12) return;
+    if (G.gold < TW[drag.k].lv[0].cost) { toastMsg('Not enough gold for ' + TW[drag.k].name); drag = null; return; }
+    drag.on = true; G.mode = 'build'; G.build = drag.k; G.sel = null; G.ghost = null; uiDirty = true;
+  }
+  const r = cvs.getBoundingClientRect(), cx = ev.clientX, cy = ev.clientY - (drag.touch ? 48 : 0); // lift it above the finger
+  if (cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom) setGhost((cx - r.left) / r.width * W, (cy - r.top) / r.height * H);
+  else { G.ghost = null; G.hover = false; }
+});
+const endDrag = ev => {
+  if (!drag || ev.pointerId !== drag.id) return; const d = drag; drag = null;
+  if (!d.on) return;
+  noClickUntil = performance.now() + 400;
+  if (ev.type === 'pointerup' && G.ghost && buildAtGhost()) { G.mode = null; G.build = null; }
+  else { G.ghost = null; G.hover = false; G.mode = null; G.build = null; }
+  uiDirty = true;
+};
+addEventListener('pointerup', endDrag); addEventListener('pointercancel', endDrag);
 function towerAt(x, y, p = 0) { let best = null, bd = 1e9; for (const t of G.towers) { if (x > t.x - 26 - p && x < t.x + 26 + p && y > t.y - 60 - p && y < t.y + 14 + p) { const dd = d2(t.x, t.y - 20, x, y); if (dd < bd) { bd = dd; best = t; } } } return best; }
 function cancelMode() { if (!G) return; G.ghost = null; if (G.mode) { G.mode = null; G.build = null; } else G.sel = null; uiDirty = true; }
 document.addEventListener('keydown', ev => {
@@ -506,7 +571,7 @@ function frame(now) {
     const run = S.scene === 'menu' || (!S.paused && !anyOverlay()) || (G.over && !anyOverlay());
     try { if (run) { const n = S.scene === 'game' ? S.speed : 1; for (let i = 0; i < n; i++) update(dt); } } catch (e) { oops(e); }
     try { render(); } catch (e) { oops(e); try { ctx.restore(); } catch (_) { } }
-    try { ui(dt); } catch (e) { oops(e); }
+    try { ui(dt); ghostUI(); } catch (e) { oops(e); }
     saveT -= dt; if (saveT <= 0) { saveT = 3; storeBattle(); }
   }
   requestAnimationFrame(frame);
