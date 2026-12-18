@@ -13,6 +13,7 @@
 :root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
+html{touch-action:manipulation}
 body{background:#0e100b;color:var(--ink);font:16px/1.45 'Alegreya Sans',system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
@@ -20,7 +21,7 @@ h1,h2,h3,.cz{font-family:Cinzel,Georgia,serif;font-weight:800;margin:0;line-heig
 #app{height:100%;display:flex;flex-direction:column;background:linear-gradient(#1b1e15,#0e100b)}
 #hud{flex:none;display:flex;align-items:center;gap:clamp(8px,1.6vw,20px);padding:6px max(12px,2vw);background:linear-gradient(#2c3024,#1d2018);border-bottom:2px solid #11130d;box-shadow:inset 0 -1px 0 #454b39;flex-wrap:wrap}
 #hud h1{font-size:clamp(15px,1.7vw,21px);color:#e9e1c6;letter-spacing:.02em;margin-right:auto;white-space:nowrap}
-.stat{display:flex;align-items:center;gap:6px;font-weight:800;font-size:18px;white-space:nowrap}
+.stat{flex:none;display:flex;align-items:center;gap:6px;font-weight:800;font-size:18px;white-space:nowrap}
 .stat svg{width:22px;height:22px;flex:none}
 #gold{color:var(--gold)}#lives{color:#ff8f7a}#wave{color:#dfe6cf}
 .hbtn{min-width:40px;height:36px;padding:0 10px;border-radius:8px;background:#3a3f30;box-shadow:inset 0 1px 0 #596048,0 2px 0 #0d0f09;font-weight:800;font-size:15px}
@@ -101,7 +102,34 @@ h1,h2,h3,.cz{font-family:Cinzel,Georgia,serif;font-weight:800;margin:0;line-heig
 .tst b{font-family:Cinzel,serif;color:#ffe9a8;display:block;font-size:15px}.tst span{font-size:13.5px;color:#e2dcc6}
 @keyframes tin{from{opacity:0;transform:translateY(-8px)}}
 .help{columns:2 300px;gap:28px;color:#e2dcc6}.help p{margin:0 0 .7em;break-inside:avoid}.help b{color:#ffe9a8}
-@media (max-width:760px){#info{left:8px;right:8px;bottom:8px;max-width:none}.act{flex-direction:row;flex:1 1 100%}.act .btn{flex:1}.brs{flex-wrap:wrap;flex:1 1 100%}.br{width:auto;flex:1 1 150px}.tst div span{display:none}.tst canvas{width:32px;height:32px}.tst{padding:5px 10px}#stage{align-items:flex-start}#dock{flex-direction:column;min-height:0}#side{justify-content:space-between}.spell{width:64px}#next{flex:1;flex-direction:row;gap:8px;min-height:48px}#hud h1{display:none}.card{width:84px}.card canvas{width:60px;height:52px}}
+/* phones, upright (and narrow windows) */
+@media (max-width:760px) and (min-height:501px){
+#hud{flex-wrap:nowrap;gap:6px;padding:6px 8px}#hud h1{display:none}.stat{font-size:15px;gap:4px}.stat svg{width:18px;height:18px}.hbtn{min-width:34px;height:34px;padding:0 6px}#hud .stat:nth-of-type(3){margin-right:auto}
+#stage{align-items:flex-start}
+#info{background:#171a11;position:fixed;left:0;right:0;bottom:0;max-width:none;max-height:62vh;overflow-y:auto;border-radius:16px 16px 0 0;padding:12px 50px max(12px,env(safe-area-inset-bottom,0px)) 12px;z-index:8}
+.act{flex-direction:row;flex:1 1 100%}.act .btn{flex:1}.brs{flex-wrap:wrap;flex:1 1 100%}.br{width:auto;flex:1 1 150px}
+#dock{flex-direction:column;min-height:0;gap:8px;padding:8px 8px max(8px,env(safe-area-inset-bottom,0px))}
+#build{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;overflow:visible}.card{width:auto;padding:4px 2px 5px}.card canvas{width:54px;height:46px}.card b{font-size:11.5px}.card kbd{display:none}
+#side{justify-content:space-between}.spell{flex:1;width:auto;min-height:64px}#next{flex:1.6;flex-direction:row;gap:8px;min-height:56px;width:auto}#next .pv{display:none}
+.tst div span{display:none}.tst canvas{width:32px;height:32px}.tst{padding:5px 10px}
+}
+/* phones on their side (and any short window): map left, build column right */
+@media (max-width:370px) and (min-height:501px){#hud{gap:4px;padding:6px}.stat{font-size:13.5px;gap:3px}.stat svg{width:15px;height:15px}.hbtn{min-width:30px;padding:0 4px}}
+@media (max-height:500px){
+#app{display:grid;grid-template-columns:minmax(0,1fr) 206px;grid-template-rows:auto minmax(0,1fr)}
+#hud{grid-column:1/-1;flex-wrap:nowrap;gap:8px;padding:3px max(10px,env(safe-area-inset-right,0px)) 3px max(10px,env(safe-area-inset-left,0px))}#hud h1{font-size:14px}.stat{font-size:15px}.stat svg{width:18px;height:18px}.hbtn{height:30px;min-width:34px;padding:0 6px}
+#stage{grid-column:1;grid-row:2;padding:4px 4px max(4px,env(safe-area-inset-bottom,0px)) max(4px,env(safe-area-inset-left,0px))}
+#dock{grid-column:2;grid-row:2;flex-direction:column;min-height:0;overflow-y:auto;gap:6px;padding:6px max(6px,env(safe-area-inset-right,0px)) max(6px,env(safe-area-inset-bottom,0px)) 6px;border-top:0;border-left:2px solid #0b0c08}
+#build{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;overflow:visible;flex:none}.card{width:auto;padding:2px 2px 3px}.card canvas{width:44px;height:36px}.card b{display:none}.card kbd{display:none}.card i{font-size:13px}
+#side{flex-wrap:wrap;gap:5px}.spell{flex:1;width:auto;height:50px;font-size:10.5px;padding:2px}.spell canvas{width:30px;height:30px}.spell .cs{font-size:18px}
+#next{width:100%;flex-direction:row;gap:8px;min-height:40px;font-size:13px}#next .pv{display:none}
+#info{background:#171a11;position:fixed;top:0;right:0;bottom:0;left:auto;width:min(300px,52vw);max-width:none;flex-direction:column;flex-wrap:nowrap;overflow-y:auto;border-radius:14px 0 0 14px;padding:10px max(10px,env(safe-area-inset-right,0px)) 10px 10px;z-index:8}
+#info .ipanel p{max-width:none}.act{flex-direction:row;min-width:0}.act .btn{flex:1}.brs{flex-direction:column}.br{width:auto}
+#toast{width:min(60%,360px)}
+}
+@media (max-height:500px) and (max-width:820px){#hud h1{display:none}#hud .stat:nth-of-type(3){margin-right:auto}}
+@media (max-height:380px){.card canvas{width:36px;height:28px}.card i{font-size:12px}.spell{height:42px}.spell canvas{width:24px;height:24px}#next{min-height:34px}#dock{gap:4px}#build{gap:4px}.tst div span{display:none}.tst canvas{width:30px;height:30px}.tst{padding:4px 10px}.tst b{font-size:13px}
+}
 @media (prefers-reduced-motion:reduce){.tst{animation:none}.card{transition:none}}
 </style>
 </head>
@@ -1968,7 +1996,8 @@ function resize() {
   const st = $('stage'), aw = st.clientWidth - 12, ah = st.clientHeight - 12;
   let w = Math.min(aw, ah * 16 / 9); w = Math.max(200, w); const h = w * 9 / 16;
   const wr = $('wrap'); wr.style.width = w + 'px'; wr.style.height = h + 'px';
-  const inf = $('info'); if (window.innerWidth > 760) { inf.style.left = Math.max(14, (st.clientWidth - w) / 2 + 12) + 'px'; inf.style.bottom = Math.max(14, (st.clientHeight - h) / 2 + 12) + 'px'; } else { inf.style.left = inf.style.bottom = ''; }
+  const inf = $('info'); if (window.innerWidth > 760 && window.innerHeight > 500) { inf.style.left = Math.max(14, (st.clientWidth - w) / 2 + 12) + 'px'; inf.style.bottom = Math.max(14, (st.clientHeight - h) / 2 + 12) + 'px'; } else { inf.style.left = inf.style.bottom = ''; }
+  inf.style.top = window.innerHeight <= 500 ? $('hud').offsetHeight + 'px' : '';
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   cvs.width = Math.round(w * dpr); cvs.height = Math.round(h * dpr);
 }
@@ -1980,6 +2009,7 @@ function buildDock() {
 }
 function pickBuild(k) {
   if (S.scene !== 'game' || G.over) return;
+  G.ghost = null; if (lastPT !== 'mouse') G.hover = false;
   if (G.mode === 'build' && G.build === k) { G.mode = null; G.build = null; }
   else if (G.gold >= TW[k].lv[0].cost) { G.mode = 'build'; G.build = k; G.sel = null; }
   else toastMsg('Not enough gold for ' + TW[k].name);
@@ -2073,16 +2103,25 @@ function pushToast(el, ms) { const t = $('toast'); t.appendChild(el); while (t.c
 
 /* ================= input ================= */
 function toLocal(ev) { const r = cvs.getBoundingClientRect(); return [(ev.clientX - r.left) / r.width * W, (ev.clientY - r.top) / r.height * H]; }
-cvs.addEventListener('pointermove', ev => { if (!G) return; [G.mx, G.my] = toLocal(ev); G.hover = true; });
-cvs.addEventListener('pointerleave', () => { if (G) G.hover = false; });
+let lastPT = 'mouse';
+addEventListener('pointerdown', ev => { lastPT = ev.pointerType || 'mouse'; }, true);
+const cssToLocal = px => px * W / cvs.getBoundingClientRect().width; // so touch slop stays finger-sized however small the map is
+cvs.addEventListener('pointermove', ev => { if (!G) return; [G.mx, G.my] = toLocal(ev); G.hover = true; if (G.ghost && ev.pointerType !== 'mouse' && ev.buttons) G.ghost = { x: G.mx, y: G.my }; });
+cvs.addEventListener('pointerleave', ev => { if (G && ev.pointerType === 'mouse') G.hover = false; });
 cvs.addEventListener('contextmenu', ev => { ev.preventDefault(); cancelMode(); });
 cvs.addEventListener('pointerdown', ev => {
   initAudio();
   if (!G || G.demo || S.scene !== 'game' || G.over) return;
   if (ev.button === 2) return;
-  const [x, y] = toLocal(ev); G.mx = x; G.my = y; G.hover = true;
+  let [x, y] = toLocal(ev); G.mx = x; G.my = y; G.hover = true;
+  const touch = ev.pointerType !== 'mouse', pad = touch ? cssToLocal(14) : 0;
   if (G.mode === 'build') {
-    const hit = towerAt(x, y); if (hit) { G.mode = null; G.build = null; G.sel = hit; uiDirty = true; return; }
+    const hit = towerAt(x, y, pad && !G.ghost ? pad : 0); if (hit && (!G.ghost || towerAt(x, y))) { G.mode = null; G.build = null; G.ghost = null; G.sel = hit; uiDirty = true; return; }
+    if (touch) { // first tap shows where it would go, a second tap on the same spot builds
+      const g = G.ghost;
+      if (!g || Math.hypot(x - g.x, y - g.y) > cssToLocal(30)) { G.ghost = { x, y }; if (!S.tipBuild) { S.tipBuild = 1; toastMsg('Tap the same spot again to build there'); } return; }
+      x = G.mx = g.x; y = G.my = g.y; G.ghost = null;
+    }
     const why = canPlace(G.build, x, y);
     if (why) { toastMsg(why); return; }
     const t = placeTower(G.build, x, y);
@@ -2098,14 +2137,14 @@ cvs.addEventListener('pointerdown', ev => {
     if (t.type === 'barracks') { syncUnits(t); for (const u of t.units) if (u.tgt) { if (u.tgt.block === u) u.tgt.block = null; u.tgt = null; } }
     G.mode = null; ring(t.rally.x, t.rally.y, 4, 26, .4, 'rgba(255,255,255,1)', 2); return;
   }
-  const t = towerAt(x, y);
+  const t = towerAt(x, y, pad);
   if (t) { G.sel = t; uiDirty = true; return; }
   let best = null, bd = 1e9;
-  for (const e of G.enemies) { const h = EH[e.type] || 30, cy = e.def.flying ? e.y - h * .6 : e.y - h * .45, dd = d2(e.x, cy, x, y); if (dd < (e.def.r + 14) ** 2 && dd < bd) { bd = dd; best = e; } }
+  for (const e of G.enemies) { const h = EH[e.type] || 30, cy = e.def.flying ? e.y - h * .6 : e.y - h * .45, dd = d2(e.x, cy, x, y); if (dd < (e.def.r + 14 + pad) ** 2 && dd < bd) { bd = dd; best = e; } }
   G.sel = best; uiDirty = true;
 });
-function towerAt(x, y) { let best = null, bd = 1e9; for (const t of G.towers) { if (x > t.x - 26 && x < t.x + 26 && y > t.y - 60 && y < t.y + 14) { const dd = d2(t.x, t.y - 20, x, y); if (dd < bd) { bd = dd; best = t; } } } return best; }
-function cancelMode() { if (!G) return; if (G.mode) { G.mode = null; G.build = null; } else G.sel = null; uiDirty = true; }
+function towerAt(x, y, p = 0) { let best = null, bd = 1e9; for (const t of G.towers) { if (x > t.x - 26 - p && x < t.x + 26 + p && y > t.y - 60 - p && y < t.y + 14 + p) { const dd = d2(t.x, t.y - 20, x, y); if (dd < bd) { bd = dd; best = t; } } } return best; }
+function cancelMode() { if (!G) return; G.ghost = null; if (G.mode) { G.mode = null; G.build = null; } else G.sel = null; uiDirty = true; }
 document.addEventListener('keydown', ev => {
   initAudio();
   if (ev.key === 'Escape') { if (S.scene === 'game' && !G.mode && !G.sel && !anyOverlay()) openPause(); else cancelMode(); return; }
@@ -2134,6 +2173,7 @@ $('fs').onclick = async () => {
   } catch (e) { toastMsg('Full screen is blocked in this frame: open the game in its own tab, or press your keyboard\'s full-screen key'); }
 };
 const fsSync = () => { $('fs').classList.toggle('on', isFull()); $('fs').title = isFull() ? 'Leave full screen' : 'Full screen'; setTimeout(resize, 60); };
+if (matchMedia('(pointer:coarse)').matches && !(document.fullscreenEnabled || document.webkitFullscreenEnabled)) $('fs').style.display = 'none'; // iPhones cannot do it at all
 document.addEventListener('fullscreenchange', fsSync); document.addEventListener('webkitfullscreenchange', fsSync);
 $('menu').onclick = () => { if (S.scene === 'game') openPause(); else show('ovMenu'); };
 
@@ -2185,6 +2225,7 @@ $('endNext').onclick = () => startGame(Math.min(MAPS.length - 1, G.mi + 1), G.mo
 function startGame(mi, mode = S.diff) {
   newGame(mi, mode); const heroic = G.heroic; S.scene = 'game'; S.paused = false; $('pause').textContent = '❚❚'; $('pause').classList.remove('on');
   hideAll(); uiDirty = true; lastGold = -1; lastPv = -1;
+  if (!S.tipTurn && matchMedia('(pointer:coarse) and (orientation:portrait)').matches) { S.tipTurn = 1; setTimeout(() => toastMsg('Tip: turn your phone sideways for a much bigger map'), 1200); }
   G.banner = { s: MAPS[mi].name, sub: G.endless ? 'Endless · The waves never stop. Hold as long as you can' : heroic ? 'Heroic · Build your defences, then sound the horn' : 'Build your defences, then sound the horn', t: 0, T: 3.5 };
 }
 function toMenu() { if (S.scene === 'game' && G && !G.over) storeBattle(); startDemo(); show('ovMenu'); }

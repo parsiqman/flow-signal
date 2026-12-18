@@ -225,7 +225,8 @@ function resize() {
   const st = $('stage'), aw = st.clientWidth - 12, ah = st.clientHeight - 12;
   let w = Math.min(aw, ah * 16 / 9); w = Math.max(200, w); const h = w * 9 / 16;
   const wr = $('wrap'); wr.style.width = w + 'px'; wr.style.height = h + 'px';
-  const inf = $('info'); if (window.innerWidth > 760) { inf.style.left = Math.max(14, (st.clientWidth - w) / 2 + 12) + 'px'; inf.style.bottom = Math.max(14, (st.clientHeight - h) / 2 + 12) + 'px'; } else { inf.style.left = inf.style.bottom = ''; }
+  const inf = $('info'); if (window.innerWidth > 760 && window.innerHeight > 500) { inf.style.left = Math.max(14, (st.clientWidth - w) / 2 + 12) + 'px'; inf.style.bottom = Math.max(14, (st.clientHeight - h) / 2 + 12) + 'px'; } else { inf.style.left = inf.style.bottom = ''; }
+  inf.style.top = window.innerHeight <= 500 ? $('hud').offsetHeight + 'px' : '';
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   cvs.width = Math.round(w * dpr); cvs.height = Math.round(h * dpr);
 }
@@ -237,6 +238,7 @@ function buildDock() {
 }
 function pickBuild(k) {
   if (S.scene !== 'game' || G.over) return;
+  G.ghost = null; if (lastPT !== 'mouse') G.hover = false;
   if (G.mode === 'build' && G.build === k) { G.mode = null; G.build = null; }
   else if (G.gold >= TW[k].lv[0].cost) { G.mode = 'build'; G.build = k; G.sel = null; }
   else toastMsg('Not enough gold for ' + TW[k].name);
@@ -330,16 +332,25 @@ function pushToast(el, ms) { const t = $('toast'); t.appendChild(el); while (t.c
 
 /* ================= input ================= */
 function toLocal(ev) { const r = cvs.getBoundingClientRect(); return [(ev.clientX - r.left) / r.width * W, (ev.clientY - r.top) / r.height * H]; }
-cvs.addEventListener('pointermove', ev => { if (!G) return; [G.mx, G.my] = toLocal(ev); G.hover = true; });
-cvs.addEventListener('pointerleave', () => { if (G) G.hover = false; });
+let lastPT = 'mouse';
+addEventListener('pointerdown', ev => { lastPT = ev.pointerType || 'mouse'; }, true);
+const cssToLocal = px => px * W / cvs.getBoundingClientRect().width; // so touch slop stays finger-sized however small the map is
+cvs.addEventListener('pointermove', ev => { if (!G) return; [G.mx, G.my] = toLocal(ev); G.hover = true; if (G.ghost && ev.pointerType !== 'mouse' && ev.buttons) G.ghost = { x: G.mx, y: G.my }; });
+cvs.addEventListener('pointerleave', ev => { if (G && ev.pointerType === 'mouse') G.hover = false; });
 cvs.addEventListener('contextmenu', ev => { ev.preventDefault(); cancelMode(); });
 cvs.addEventListener('pointerdown', ev => {
   initAudio();
   if (!G || G.demo || S.scene !== 'game' || G.over) return;
   if (ev.button === 2) return;
-  const [x, y] = toLocal(ev); G.mx = x; G.my = y; G.hover = true;
+  let [x, y] = toLocal(ev); G.mx = x; G.my = y; G.hover = true;
+  const touch = ev.pointerType !== 'mouse', pad = touch ? cssToLocal(14) : 0;
   if (G.mode === 'build') {
-    const hit = towerAt(x, y); if (hit) { G.mode = null; G.build = null; G.sel = hit; uiDirty = true; return; }
+    const hit = towerAt(x, y, pad && !G.ghost ? pad : 0); if (hit && (!G.ghost || towerAt(x, y))) { G.mode = null; G.build = null; G.ghost = null; G.sel = hit; uiDirty = true; return; }
+    if (touch) { // first tap shows where it would go, a second tap on the same spot builds
+      const g = G.ghost;
+      if (!g || Math.hypot(x - g.x, y - g.y) > cssToLocal(30)) { G.ghost = { x, y }; if (!S.tipBuild) { S.tipBuild = 1; toastMsg('Tap the same spot again to build there'); } return; }
+      x = G.mx = g.x; y = G.my = g.y; G.ghost = null;
+    }
     const why = canPlace(G.build, x, y);
     if (why) { toastMsg(why); return; }
     const t = placeTower(G.build, x, y);
@@ -355,14 +366,14 @@ cvs.addEventListener('pointerdown', ev => {
     if (t.type === 'barracks') { syncUnits(t); for (const u of t.units) if (u.tgt) { if (u.tgt.block === u) u.tgt.block = null; u.tgt = null; } }
     G.mode = null; ring(t.rally.x, t.rally.y, 4, 26, .4, 'rgba(255,255,255,1)', 2); return;
   }
-  const t = towerAt(x, y);
+  const t = towerAt(x, y, pad);
   if (t) { G.sel = t; uiDirty = true; return; }
   let best = null, bd = 1e9;
-  for (const e of G.enemies) { const h = EH[e.type] || 30, cy = e.def.flying ? e.y - h * .6 : e.y - h * .45, dd = d2(e.x, cy, x, y); if (dd < (e.def.r + 14) ** 2 && dd < bd) { bd = dd; best = e; } }
+  for (const e of G.enemies) { const h = EH[e.type] || 30, cy = e.def.flying ? e.y - h * .6 : e.y - h * .45, dd = d2(e.x, cy, x, y); if (dd < (e.def.r + 14 + pad) ** 2 && dd < bd) { bd = dd; best = e; } }
   G.sel = best; uiDirty = true;
 });
-function towerAt(x, y) { let best = null, bd = 1e9; for (const t of G.towers) { if (x > t.x - 26 && x < t.x + 26 && y > t.y - 60 && y < t.y + 14) { const dd = d2(t.x, t.y - 20, x, y); if (dd < bd) { bd = dd; best = t; } } } return best; }
-function cancelMode() { if (!G) return; if (G.mode) { G.mode = null; G.build = null; } else G.sel = null; uiDirty = true; }
+function towerAt(x, y, p = 0) { let best = null, bd = 1e9; for (const t of G.towers) { if (x > t.x - 26 - p && x < t.x + 26 + p && y > t.y - 60 - p && y < t.y + 14 + p) { const dd = d2(t.x, t.y - 20, x, y); if (dd < bd) { bd = dd; best = t; } } } return best; }
+function cancelMode() { if (!G) return; G.ghost = null; if (G.mode) { G.mode = null; G.build = null; } else G.sel = null; uiDirty = true; }
 document.addEventListener('keydown', ev => {
   initAudio();
   if (ev.key === 'Escape') { if (S.scene === 'game' && !G.mode && !G.sel && !anyOverlay()) openPause(); else cancelMode(); return; }
@@ -391,6 +402,7 @@ $('fs').onclick = async () => {
   } catch (e) { toastMsg('Full screen is blocked in this frame: open the game in its own tab, or press your keyboard\'s full-screen key'); }
 };
 const fsSync = () => { $('fs').classList.toggle('on', isFull()); $('fs').title = isFull() ? 'Leave full screen' : 'Full screen'; setTimeout(resize, 60); };
+if (matchMedia('(pointer:coarse)').matches && !(document.fullscreenEnabled || document.webkitFullscreenEnabled)) $('fs').style.display = 'none'; // iPhones cannot do it at all
 document.addEventListener('fullscreenchange', fsSync); document.addEventListener('webkitfullscreenchange', fsSync);
 $('menu').onclick = () => { if (S.scene === 'game') openPause(); else show('ovMenu'); };
 
@@ -442,6 +454,7 @@ $('endNext').onclick = () => startGame(Math.min(MAPS.length - 1, G.mi + 1), G.mo
 function startGame(mi, mode = S.diff) {
   newGame(mi, mode); const heroic = G.heroic; S.scene = 'game'; S.paused = false; $('pause').textContent = '❚❚'; $('pause').classList.remove('on');
   hideAll(); uiDirty = true; lastGold = -1; lastPv = -1;
+  if (!S.tipTurn && matchMedia('(pointer:coarse) and (orientation:portrait)').matches) { S.tipTurn = 1; setTimeout(() => toastMsg('Tip: turn your phone sideways for a much bigger map'), 1200); }
   G.banner = { s: MAPS[mi].name, sub: G.endless ? 'Endless · The waves never stop. Hold as long as you can' : heroic ? 'Heroic · Build your defences, then sound the horn' : 'Build your defences, then sound the horn', t: 0, T: 3.5 };
 }
 function toMenu() { if (S.scene === 'game' && G && !G.over) storeBattle(); startDemo(); show('ovMenu'); }
