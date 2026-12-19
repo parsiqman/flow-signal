@@ -76,6 +76,17 @@ const TW = {
     { name: 'Took Provisions', cost: 180, inc: 60, aura: 150, haste: .2, desc: 'Second breakfasts: defences nearby attack 20% faster.' }]
   },
 };
+// Wonders: one per tower type, raised from a legendary tower at Mastery ★3. Each one owned doubles the next one's price.
+const WONDER_BASE = 4000, WONDER_REQ = 3;
+const WONDERS = {
+  archer: { name: "Lórien's Mallorn Fort", desc: 'Every volley strikes every foe in range, and its reach grows by a quarter.' },
+  barracks: { name: 'Army of the Dead', desc: 'Every 20 seconds the Dead of Dunharrow sweep the whole road, tearing 60% of the health from every foe they pass (6% from bosses).' },
+  catapult: { name: 'The Black Arrow', desc: 'Every 5 seconds a black arrow strikes the mightiest foe anywhere on the map: 7% of a boss\'s health, or a lesser foe slain outright.' },
+  wizard: { name: 'Gandalf the White', desc: 'Every 10 seconds a blinding light stuns every foe nearby and deals ten times his magic damage. Balrogs take triple.' },
+  ent: { name: 'Flooding of Isengard', desc: 'Every 18 seconds the dam is loosed: nearby foes are swept far back down the road and battered.' },
+  stable: { name: 'Ride of the Rohirrim', desc: 'Every 25 seconds a great charge of 24 riders thunders down the road.' },
+  farm: { name: "Bag End's Treasury", desc: 'Each time you sound the horn, your unspent gold earns 5% interest (up to 200 + 40 per wave).' },
+};
 const TORDER = ['archer', 'barracks', 'catapult', 'wizard', 'ent', 'stable', 'farm'];
 
 const SPELLS = {

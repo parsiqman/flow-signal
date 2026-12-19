@@ -60,9 +60,15 @@ function render() {
   L.sort((a, b) => a[0] - b[0]);
   for (const [, ty, o] of L) {
     if (ty === 0) {
+      if (o.wonder) { // a slow golden halo marks a Wonder
+        drawGlow(ctx, o.x, o.y - 8, 64, 'rgba(255,215,110,1)', .5 + .12 * Math.sin(tm * 2 + o.x));
+        ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = lg(ctx, 0, o.y - 150, 0, o.y, ['rgba(255,220,130,0)', 'rgba(255,220,130,.22)']); ctx.fillRect(o.x - 10, o.y - 150, 20, 150); ctx.restore();
+        ctx.strokeStyle = 'rgba(255,225,140,.55)'; ctx.lineWidth = 2; ctx.setLineDash([6, 8]); ctx.lineDashOffset = -tm * 12; ell(ctx, o.x, o.y, 34, 13); ctx.stroke(); ctx.setLineDash([]);
+        if (Math.random() < .15) part(o.x + rnd(-24, 24), o.y - rnd(0, 60), { vy: -rnd(15, 40), T: rnd(.6, 1.2), s: rnd(1.2, 2.4), col: 'rgba(255,230,150,1)', glow: 1 });
+      }
       drawTower(ctx, o.type, o.x, o.y, { lv: o.lv, br: o.br, t: o.t, ang: o.ang, fire: o.fire });
       if (o.scorch > 0) { ctx.fillStyle = 'rgba(25,14,8,.4)'; ell(ctx, o.x, o.y - 22, 24, 30); ctx.fill(); drawGlow(ctx, o.x + Math.sin(tm * 9 + o.x) * 6, o.y - 14, 18, 'rgba(255,110,30,1)', .45 + .2 * Math.sin(tm * 13 + o.y)); }
-      if (o.mr) { ctx.textAlign = 'center'; ctx.font = "800 13px 'Alegreya Sans',sans-serif"; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.strokeText('★' + o.mr, o.x, o.y + 20); ctx.fillStyle = '#ffd85a'; ctx.fillText('★' + o.mr, o.x, o.y + 20); ctx.textAlign = 'left'; }
+      if (o.mr) { ctx.textAlign = 'center'; ctx.font = "800 13px 'Alegreya Sans',sans-serif"; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.75)'; const lb = (o.wonder ? '✦ ' : '') + '★' + o.mr; ctx.strokeText(lb, o.x, o.y + 20); ctx.fillStyle = '#ffd85a'; ctx.fillText(lb, o.x, o.y + 20); ctx.textAlign = 'left'; }
       if (o.haste > 1) drawGlow(ctx, o.x - 16, o.y - 4, 6, 'rgba(255,220,120,1)', .5 + .3 * Math.sin(tm * 4 + o.x));
       if (o === G.sel) { ctx.strokeStyle = 'rgba(255,225,140,.9)'; ctx.lineWidth = 2; ell(ctx, o.x, o.y + 2, 27, 11); ctx.stroke(); }
     } else if (ty === 1) drawFoe(o, tm);
@@ -98,13 +104,22 @@ function render() {
     if (f.k === 'ring') { ctx.globalAlpha = a; ctx.strokeStyle = f.col; ctx.lineWidth = f.w * a + .5; ell(ctx, f.x, f.y, lerp(f.r0, f.r1, 1 - a * a), lerp(f.r0, f.r1, 1 - a * a) * .55); ctx.stroke(); ctx.globalAlpha = 1; }
     else if (f.k === 'zap') { for (const [w, c] of [[6, 'rgba(140,190,255,.35)'], [2.2, '#eef6ff']]) { ctx.globalAlpha = a; ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); f.pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke(); } ctx.globalAlpha = 1; }
     else if (f.k === 'light') {
-      const r = SPELLS.light.r * Math.min(1, f.t * 4);
+      const r = (f.r || SPELLS.light.r) * Math.min(1, f.t * 4);
       drawGlow(ctx, f.x, f.y, r * 1.4, 'rgba(220,240,255,1)', a);
       ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a * .6; ctx.strokeStyle = '#dff1ff'; ctx.lineWidth = 2;
       for (let i = 0; i < 12; i++) { const an = i / 12 * TAU + f.t; ctx.beginPath(); ctx.moveTo(f.x + Math.cos(an) * 10, f.y + Math.sin(an) * 6); ctx.lineTo(f.x + Math.cos(an) * r, f.y + Math.sin(an) * r * .6); ctx.stroke(); }
       ctx.restore();
       ctx.fillStyle = '#fff'; ctx.globalAlpha = a; circ(ctx, f.x, f.y - 40 * (1 - a), 5); ctx.fill(); ctx.globalAlpha = 1;
     } else if (f.k === 'eagles') drawEagles(f);
+    else if (f.k === 'beam') { drawGlow(ctx, f.x2, f.y2, 40, 'rgba(255,200,110,1)', a); for (const [w, c] of [[14, 'rgba(255,200,110,.35)'], [6, 'rgba(255,230,160,.8)'], [3, '#140d08']]) { ctx.globalAlpha = a; ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(f.x1, f.y1); ctx.lineTo(f.x2, f.y2); ctx.stroke(); } ctx.globalAlpha = 1; }
+  }
+  // the Dead of Dunharrow
+  if (G.sweeps) for (const s of G.sweeps) {
+    const p = G.paths[s.pi], q = posAt(p, s.d), f = Math.cos(q.a) > 0 ? -1 : 1, nx = -Math.sin(q.a), ny = Math.cos(q.a);
+    drawGlow(ctx, q.x, q.y - 18, 110, 'rgba(120,255,170,1)', .5);
+    ctx.globalAlpha = .62;
+    for (let i = 0; i < 14; i++) { const o = ((i % 5) - 2) * 10, bk = Math.floor(i / 5) * 22 + Math.sin(tm * 6 + i) * 3; hum(ctx, { s: 1.35, skin: '#cfeedd', tunic: '#7fbf98', armor: '#a8e0c0', helm: '#bfeed2', legs: '#6aa384', weapon: 'sword', shield: '#8fd0aa', x: q.x + nx * o - Math.cos(q.a) * bk * -1, y: q.y + ny * o - Math.sin(q.a) * bk * -1, f, walk: tm * 10 + i, swing: null }); }
+    ctx.globalAlpha = 1;
   }
   // hp bars & status
   for (const e of G.enemies) {
@@ -255,7 +270,7 @@ function statRows(t) {
   const f = (v, d = 0) => (Math.round(v * 10 ** d) / 10 ** d).toString();
   const row = (lab, cur, nxt) => `<span>${lab}</span><b>${cur}${nxt != null && nxt !== cur ? ` <em>→ ${nxt}</em>` : ''}</b>`;
   const R = [];
-  if (ty === 'archer') { R.push(row('Damage', f(s.dmg * dm), n && f(n.dmg * dm)), row('Shots / sec', f(1 / s.rate, 1), n && f(1 / n.rate, 1)), row('Range', s.range, n && n.range)); if (s.multi) R.push(row('Targets', s.multi)); if (s.crit) R.push(row('Crit chance', '25%')); }
+  if (ty === 'archer') { const wk = t.wonder ? 1.25 : 1; R.push(row('Damage', f(s.dmg * dm), n && f(n.dmg * dm)), row('Shots / sec', f(1 / s.rate, 1), n && f(1 / n.rate, 1)), row('Range', Math.round(s.range * wk), n && Math.round(n.range * wk))); if (t.wonder) R.push(row('Targets', 'all in range')); else if (s.multi) R.push(row('Targets', s.multi)); if (s.crit) R.push(row('Crit chance', '25%')); }
   if (ty === 'barracks') { const u = unitStats(t); R.push(row('Soldiers', s.n, n && n.n), row('Health', f(u.hp), n && f(n.hp * (1 + .15 * CU('steel')))), row('Damage', f(u.dmg), n && f(n.dmg * (1 + .1 * CU('steel')))), row('Armour', Math.round(s.armor * 100) + '%', n && Math.round(n.armor * 100) + '%')); if (s.ranged) R.push(row('Bow damage', f(u.ranged))); }
   if (ty === 'catapult') { R.push(row('Damage', f(s.dmg * dm), n && f(n.dmg * dm)), row(s.pierce ? 'Pierces' : 'Blast', s.pierce ? 'all in line' : f(s.splash * (1 + .06 * CU('craft'))), n && f(n.splash * (1 + .06 * CU('craft')))), row('Reload', f(s.rate, 1) + 's', n && f(n.rate, 1) + 's'), row('Range', s.range, n && n.range)); if (s.burn) R.push(row('Burn / sec', f(s.burn * dm))); }
   if (ty === 'wizard') { R.push(row('Magic dmg', f(s.dmg * dm), n && f(n.dmg * dm)), row('Casts / sec', f(1 / s.rate, 2), n && f(1 / n.rate, 2)), row('Range', s.range, n && n.range)); if (s.chain) R.push(row('Chains', s.chain)); if (s.frost) R.push(row('Slow', '50%')); }
@@ -285,14 +300,21 @@ function renderInfo() {
   else if (sel.br == null) act += '';
   else act += `<span style="color:var(--dim);font-size:13.5px;text-align:center">Legendary</span>`;
   if (sel.rally) act += `<button class="btn dark" id="irally">Move rally point</button>`;
+  let won = '';
+  if (sel.br != null) {
+    const w = WONDERS[sel.type], c = wonderCost(), mr = sel.mr || 0;
+    if (sel.wonder) won = `<div class="ipanel wonder"><h3>✦ ${w.name}</h3><p>${w.desc}</p></div>`;
+    else won = `<div class="ipanel wonder"><h3>✦ Wonder: ${w.name}</h3><p>${w.desc}</p>${hasWonder(sel.type) ? '<p><i>You already have this Wonder.</i></p>' : mr < WONDER_REQ ? `<p><i>Unlocks at Mastery ★${WONDER_REQ} (now ★${mr}).</i></p>` : `<button class="btn gold" id="iwon" ${G.gold < c ? 'disabled' : ''}>Raise Wonder · ${c}g</button>`}<p class="wn">Each Wonder you raise doubles the price of the next.</p></div>`;
+  }
   act += `<button class="btn red" id="isell">Sell · +${Math.floor(sel.spent * .7)}g</button>`;
   const brs = (sel.br == null && sel.lv === 2) ? `<div class="brs">${d.br.map((b, i) => `<button class="br" data-b="${i}" ${G.gold < b.cost ? 'disabled' : ''}><b>${b.name}</b><span>${b.desc}</span><i>${b.cost}g</i></button>`).join('')}</div>` : '';
   const tg = ['archer', 'catapult', 'wizard'].includes(sel.type) ? `<div class="tg">${['first', 'last', 'strong', 'close'].map(m => `<button data-m="${m}" class="${sel.mode === m ? 'on' : ''}">${m[0].toUpperCase() + m.slice(1)}</button>`).join('')}</div>` : '';
   el.innerHTML = `<div class="ipanel"><div style="display:flex;gap:10px;align-items:center"><canvas id="itw" width="96" height="96" style="width:48px;height:48px"></canvas><div><h3>${name}${sel.mr ? ' <span style="color:#ffd85a">★' + sel.mr + '</span>' : ''}</h3><div class="pips">${[0, 1, 2, 3].map(i => `<span class="${i < L ? 'on' : ''}"></span>`).join('')}</div></div></div><p>${sel.br != null ? d.br[sel.br].desc + ' Master it again and again for more power.' : d.desc}</p>${tg}</div>
-  <div class="ipanel"><div class="sts">${statRows(sel)}</div></div>${brs}<div class="act">${act}</div><button class="x" id="ix" title="Close (Esc)">✕</button>`;
+  <div class="ipanel"><div class="sts">${statRows(sel)}</div></div>${won}${brs}<div class="act">${act}</div><button class="x" id="ix" title="Close (Esc)">✕</button>`;
   $('ix').onclick = () => { G.sel = null; G.mode = null; uiDirty = true; };
   iconTower($('itw'), sel.type, sel.lv, sel.br);
   const up = $('iup'); if (up) up.onclick = () => upgrade(sel);
+  const wb = $('iwon'); if (wb) wb.onclick = () => raiseWonder(sel);
   $('isell').onclick = () => sell(sel);
   const ra = $('irally'); if (ra) ra.onclick = () => { G.mode = 'rally'; toastMsg('Click the road to set the rally point'); };
   el.querySelectorAll('.br').forEach(b => b.onclick = () => upgrade(sel, +b.dataset.b));
@@ -302,7 +324,7 @@ let lastKey = '', lastPv = -1;
 function infoKey() {
   const t = G.sel; if (!t) return 'none'; if (!isTw(t)) return 'e' + t.id;
   const n = NS(t), d = TW[t.type];
-  return [t.id, t.lv, t.br, t.mr, t.mode, n && G.gold >= n.cost, t.lv === 2 && t.br == null ? d.br.map(b => G.gold >= b.cost).join() : ''].join('|');
+  return [t.id, t.lv, t.br, t.mr, t.mode, t.wonder, t.br != null && G.gold >= wonderCost(), G.towers.filter(o => o.wonder).length, n && G.gold >= n.cost, t.lv === 2 && t.br == null ? d.br.map(b => G.gold >= b.cost).join() : ''].join('|');
 }
 function ui(dt) {
   if (!G) return;
@@ -585,7 +607,7 @@ function snapBattle() {
   if (!G || G.demo || G.over || S.scene !== 'game') return null;
   return {
     mi: G.mi, h: G.heroic, mode: G.modeN, gold: G.gold, lives: G.lives, max: G.maxLives, wave: G.wave, nextT: G.nextT, kills: G.kills, built: G.built, cd: { ...G.cd }, seen: { ...G.seen },
-    towers: G.towers.map(t => ({ type: t.type, x: t.x, y: t.y, lv: t.lv, br: t.br, mr: t.mr || 0, spent: t.spent, mode: t.mode, rally: t.rally || null })),
+    towers: G.towers.map(t => ({ type: t.type, x: t.x, y: t.y, lv: t.lv, br: t.br, mr: t.mr || 0, wonder: t.wonder ? 1 : 0, spent: t.spent, mode: t.mode, rally: t.rally || null })),
     enemies: G.enemies.filter(e => !e.dead).map(e => ({ ty: e.type, pi: e.pi, d: e.d, hp: e.hp, max: e.maxHp, off: e.off, sm: e.sm, el: e.elite || 0 })),
     spawns: G.spawns.map(q => ({ at: q.at - G.time, ty: q.ty, pi: q.pi, hp: q.hp, sm: q.sm, el: q.el || 0 })),
     lastHm: G.lastHm || 1,
@@ -602,7 +624,7 @@ function restoreBattle(b) {
     if (!TW[o.type]) continue;
     const t = { id: ++G.uid, type: o.type, x: o.x, y: o.y, lv: o.lv, br: o.br, spent: o.spent, cd: .3, cd2: 1, ang: -.6, fire: 0, mode: o.mode || 'first', units: [], haste: 1, t: rnd(10) };
     if (o.rally) t.rally = o.rally;
-    t.mr = o.mr || 0;
+    t.mr = o.mr || 0; t.wonder = o.wonder ? 1 : 0;
     G.towers.push(t); if (t.type === 'barracks') { syncUnits(t); for (const u of t.units) { u.x = u.hx; u.y = u.hy; } }
   }
   recalcAuras();

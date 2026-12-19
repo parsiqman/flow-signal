@@ -280,11 +280,77 @@ function upgrade(t, b) {
   const d = TW[t.type]; let cost;
   if (b != null) { if (t.lv < 2 || t.br != null) return; cost = d.br[b].cost; if (G.gold < cost) return; t.br = b; }
   else { const n = NS(t); if (!n) return; cost = n.cost; if (G.gold < cost) return; if (t.br != null) t.mr = (t.mr || 0) + 1; else t.lv++; }
+  if (t.br != null && t.mr === WONDER_REQ && !hasWonder(t.type) && !G.demo) toastMsg('A Wonder can now be raised from this ' + TW[t.type].name + ': ' + WONDERS[t.type].name);
   G.gold -= cost; t.spent += cost;
   if (t.type === 'barracks') syncUnits(t);
   ring(t.x, t.y - 10, 8, 46, .6, 'rgba(255,215,110,1)', 3);
   for (let i = 0; i < 18; i++) part(t.x + rnd(-20, 20), t.y - rnd(0, 50), { vy: -rnd(20, 60), T: rnd(.5, 1), s: rnd(1.5, 3), col: 'rgba(255,225,140,1)', glow: 1 });
   sfx('up'); recalcAuras(); uiDirty = true;
+}
+/* ================= wonders ================= */
+const wonderCost = () => WONDER_BASE * 2 ** G.towers.filter(t => t.wonder).length;
+const hasWonder = ty => G.towers.some(t => t.wonder && t.type === ty);
+function raiseWonder(t) {
+  const c = wonderCost();
+  if (t.wonder || t.br == null || (t.mr || 0) < WONDER_REQ || hasWonder(t.type) || G.gold < c) return;
+  G.gold -= c; t.spent += c; t.wonder = 1; t.wt = 1.5;
+  const w = WONDERS[t.type];
+  G.banner = { s: w.name, sub: 'A Wonder of Middle-earth is raised', t: 0, T: 3 };
+  for (let i = 0; i < 3; i++) ring(t.x, t.y - 10, 10, 90 + i * 40, .6 + i * .25, 'rgba(255,220,120,1)', 4);
+  for (let i = 0; i < 60; i++) part(t.x + rnd(-30, 30), t.y - rnd(0, 80), { vy: -rnd(30, 110), vx: rnd(-30, 30), T: rnd(.7, 1.6), s: rnd(2, 4), col: 'rgba(255,225,140,1)', glow: 1 });
+  sfx('win'); uiDirty = true;
+}
+function wonderTick(t, s, dm, dt) {
+  if (t.type === 'archer' || t.type === 'farm') return;
+  t.wt = (t.wt || 0) - dt * (t.haste || 1); if (t.wt > 0) return;
+  const live = G.enemies.filter(e => !e.dead);
+  if (!live.length) { t.wt = .5; return; }
+  if (t.type === 'barracks') {
+    t.wt = 20; G.sweeps = G.sweeps || [];
+    G.paths.forEach((p, pi) => G.sweeps.push({ pi, d: p.len + 30, hit: new Set(), t: 0 }));
+    txt(t.x, t.y - 80, 'The Dead are summoned!', '#b8ffd0', true); sfx('horn');
+  } else if (t.type === 'catapult') {
+    let best = null; const v = e => (e.def.boss ? 1e12 : 0) + e.hp;
+    for (const e of live) if (!best || v(e) > v(best)) best = e;
+    t.wt = 5; t.fire = 1;
+    hurt(best, best.def.boss ? best.maxHp * .07 : best.hp + 1, 'true');
+    G.fx.push({ k: 'beam', x1: t.x, y1: t.y - 44, x2: best.x, y2: aimY(best), t: 0, T: .5 });
+    burst(best.x, aimY(best), 14, 'rgba(255,210,120,1)', 110, { glow: 1 }); sfx('thud');
+  } else if (t.type === 'wizard') {
+    const R = 330, hit = live.filter(e => d2(e.x, e.y, t.x, t.y) < R * R);
+    if (!hit.length) { t.wt = .5; return; }
+    t.wt = 10; t.fire = 1;
+    for (const e of hit) { hurt(e, s.dmg * dm * 10 * (e.type === 'balrog' ? 3 : 1), 'magic'); if (!e.immune) e.stun = Math.max(e.stun, e.def.boss ? .6 : 2); }
+    G.fx.push({ k: 'light', x: t.x, y: t.y - 50, t: 0, T: 1.3, r: R }); G.shake = Math.max(G.shake, .3); sfx('light');
+  } else if (t.type === 'ent') {
+    const R = Math.max(230, s.range * 1.8), hit = live.filter(e => !e.def.flying && d2(e.x, e.y, t.x, t.y) < R * R);
+    if (!hit.length) { t.wt = .5; return; }
+    t.wt = 18; t.fire = 1;
+    for (const e of hit) {
+      e.d = Math.max(0, e.d - (e.def.boss ? 30 : 140)); if (e.block) e.block = null;
+      hurt(e, e.maxHp * (e.def.boss ? .02 : .15), 'phys'); e.slow = Math.max(e.slow, .5); e.slowT = 2;
+      burst(e.x, e.y - 6, 6, 'rgba(120,180,240,1)', 90);
+    }
+    for (let i = 0; i < 3; i++) ring(t.x, t.y, 20, R * (.6 + i * .2), .8 + i * .2, 'rgba(110,170,235,1)', 5);
+    sfx('frost');
+  } else if (t.type === 'stable') {
+    if (!live.some(e => !e.def.flying)) { t.wt = .5; return; }
+    t.wt = 25; t.fire = 1;
+    for (let k = 0; k < 24; k++) G.pend.push({ at: G.time + k * .16, tw: t, k: k % 8 });
+    txt(t.x, t.y - 80, 'Forth, Eorlingas!', '#ffe9a8', true); sfx('horn');
+  }
+}
+function updateSweeps(dt) {
+  if (!G.sweeps || !G.sweeps.length) return;
+  for (const s of G.sweeps) {
+    s.t += dt; s.d -= 300 * dt;
+    for (const e of G.enemies) {
+      if (e.dead || e.pi !== s.pi || s.hit.has(e.id) || Math.abs(e.d - s.d) > 36) continue;
+      s.hit.add(e.id); hurt(e, e.maxHp * (e.def.boss ? .06 : .6), 'true');
+      burst(e.x, aimY(e), 6, 'rgba(150,255,190,1)', 70, { glow: 1 });
+    }
+  }
+  G.sweeps = G.sweeps.filter(s => s.d > -40);
 }
 function sell(t) {
   const v = Math.floor(t.spent * .7); G.gold += v; txt(t.x, t.y - 30, '+' + v, '#ffd85a');
@@ -304,17 +370,18 @@ function updateTowers(dt) {
     t.t += dt; if (t.fire > 0) t.fire = Math.max(0, t.fire - dt * 2.5);
     if (t.scorch > 0) { t.scorch -= dt; if (Math.random() < .3) part(t.x + rnd(-14, 14), t.y - rnd(10, 40), { vy: -rnd(20, 40), T: rnd(.5, 1), s: rnd(3, 5), col: 'rgba(60,55,50,.5)', grow: 1 }); continue; }
     const s = TS(t), dm = dmgMul(t.type);
+    if (t.wonder) wonderTick(t, s, dm, dt);
     t.cd -= dt * t.haste;
     if (t.type === 'archer') {
       if (t.cd > 0) continue;
-      const L = targets(t, s.range, true, true, s.multi || 1, t.mode);
+      const L = targets(t, s.range * (t.wonder ? 1.25 : 1), true, true, t.wonder ? 80 : s.multi || 1, t.mode);
       if (!L.length) continue;
       t.cd = s.rate; t.fire = .4;
       t.ang = Math.atan2(aimY(L[0]) - (t.y - 36), L[0].x - t.x);
       L.forEach((e, i) => {
         let dmg = s.dmg * dm, crit = s.crit && Math.random() < s.crit; if (crit) dmg *= 3;
         const oy = t.br === 1 ? 56 : 40;
-        G.shots.push({ k: 'arrow', x: t.x + (s.multi ? (i - 1) * 12 : 0), y: t.y - oy, tg: e, lx: e.x, ly: aimY(e), spd: t.br === 1 ? 900 : 640, dmg, dt: 'phys', crit, gold: t.br === 1 });
+        G.shots.push({ k: 'arrow', x: t.x + (t.wonder ? (i % 5 - 2) * 7 : s.multi ? (i - 1) * 12 : 0), y: t.y - oy, tg: e, lx: e.x, ly: aimY(e), spd: t.br === 1 ? 900 : 640, dmg, dt: 'phys', crit, gold: t.br === 1 });
       });
       sfx('bow');
     } else if (t.type === 'catapult') {
@@ -471,7 +538,8 @@ function callWave() {
   G.nextT = null;
   if (!G.demo) {
     let inc = 0; for (const t of G.towers) if (t.type === 'farm') { const v = farmInc(t); inc += v; txt(t.x, t.y - 40, '+' + v, '#ffd85a'); }
-    const aid = G.wave > 1 ? 15 + 4 * G.wave : 0;
+    let aid = G.wave > 1 ? 15 + 4 * G.wave : 0;
+    if (hasWonder('farm')) { const it = Math.round(Math.min(G.gold * .05, 200 + 40 * G.wave)); if (it > 0) { aid += it; const f = G.towers.find(t => t.wonder && t.type === 'farm'); txt(f.x, f.y - 62, 'Interest +' + it, '#ffd85a', true); } }
     G.gold += inc + aid;
     G.banner = { s: 'Wave ' + G.wave, sub: !G.endless && G.wave === G.waves.length ? 'The final assault' : G.endless && G.wave % 10 === 0 ? (BOSSLINE[(w.groups.find(g => EN[g.ty].boss) || {}).ty] || 'The darkness deepens') : (inc + aid ? 'The Free Peoples send ' + (inc + aid) + ' gold' : ''), t: 0, T: 2.2 };
     sfx('horn'); uiDirty = true;
@@ -556,6 +624,7 @@ function bossAbility(e, dt) {
 }
 
 function updateFx(dt) {
+  updateSweeps(dt);
   for (const p of G.parts) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += p.g * dt; p.vx *= .98; }
   G.parts = G.parts.filter(p => p.t < p.T);
   for (const t of G.texts) { t.t += dt; t.y -= (t.big ? 18 : 30) * dt; }
